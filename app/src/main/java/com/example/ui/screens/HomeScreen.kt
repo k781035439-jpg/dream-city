@@ -38,6 +38,8 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Share
+import com.example.util.ExternalIntents
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -192,6 +194,25 @@ fun HomeScreen(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        val homeCtx = androidx.compose.ui.platform.LocalContext.current
+                        IconButton(
+                            onClick = {
+                                val waPart = if (settings.whatsappNumber.isNotBlank()) "?wa=${settings.whatsappNumber.filter { it.isDigit() }}" else ""
+                                val link = com.example.data.cloud.DEFAULT_WEB_MENU_URL + waPart
+                                ExternalIntents.shareText(
+                                    homeCtx,
+                                    "مشاركة رابط المنيو",
+                                    "تصفح منيو ${settings.restaurantName} واطلب مباشرة من الرابط (بدون الحاجة لتثبيت التطبيق):\n$link"
+                                )
+                            },
+                            modifier = Modifier.testTag("share_menu_link_button")
+                        ) {
+                            Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Rounded.Share,
+                                contentDescription = "مشاركة رابط المنيو",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         IconButton(
                             onClick = onCycleTheme,
                             modifier = Modifier.testTag("theme_toggle_button")

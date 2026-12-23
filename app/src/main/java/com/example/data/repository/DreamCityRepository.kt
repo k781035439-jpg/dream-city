@@ -1,6 +1,8 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.data.cloud.CloudOrder
+import com.example.data.cloud.cloudStageToLocalKey
 import com.example.data.local.AppSettingsEntity
 import com.example.data.local.CartItemEntity
 import com.example.data.local.DreamCityDatabase
@@ -79,6 +81,80 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
     suspend fun deleteOrder(orderId: String) {
         db.orderMessageDao().deleteByOrderId(orderId)
         db.orderDao().deleteById(orderId)
+    }
+
+    suspend fun upsertOrdersFromCloud(cloudOrders: List<CloudOrder>): Pair<Int, Int> {
+        var newOrders = 0
+        var stageUpdates = 0
+        val now = System.currentTimeMillis()
+        var maxNum = db.orderDao().getMaxOrderNumber() ?: 1000
+        for (c in cloudOrders) {
+            val orderId = c.orderCode.ifBlank { c.id }.trim()
+            if (orderId.isEmpty()) continue
+            val mappedStatus = cloudStageToLocalKey(c.stage)
+            val existing = db.orderDao().getById(orderId)
+            if (existing == null) {
+                maxNum += 1
+                val parsedItems = parseSummaryToLines(c.itemsSummary, c.subtotal.toInt())
+                val createdMs = c.createdAt?.toDate()?.time ?: now
+                val updatedMs = c.updatedAt?.toDate()?.time ?: createdMs
+                db.orderDao().insert(
+                    OrderEntity(
+                        id = orderId,
+                        orderNumber = maxNum,
+                        type = if (c.type == "table") "table" else "delivery",
+                        tableNumber = c.tableNumber,
+                        customerName = c.customerName,
+                        customerPhone = c.customerPhone,
+                        address = c.address,
+                        latitude = c.lat,
+                        longitude = c.lng,
+                        itemsJson = FormatAndJson.serializeOrderItems(parsedItems),
+                        subtotal = c.subtotal.toInt(),
+                        deliveryFee = c.deliveryFee.toInt(),
+                        status = mappedStatus,
+                        driverName = c.assignedDriverName.orEmpty(),
+                        transferred = !c.assignedDriverName.isNullOrBlank(),
+                        createdAt = createdMs,
+                        updatedAt = updatedMs
+                    )
+                )
+                newOrders += 1
+            } else {
+                val nextDriver = c.assignedDriverName?.takeIf { it.isNotBlank() } ?: existing.driverName
+                val changedStage = existing.status != mappedStatus
+                val changedDriver = nextDriver != existing.driverName
+                if (changedStage || changedDriver) {
+                    val updatedMs = c.updatedAt?.toDate()?.time ?: now
+                    db.orderDao().update(
+                        existing.copy(
+                            status = mappedStatus,
+                            driverName = nextDriver,
+                            transferred = existing.transferred || nextDriver.isNotBlank(),
+                            updatedAt = updatedMs
+                        )
+                    )
+                    if (changedStage) stageUpdates += 1
+                }
+            }
+        }
+        return newOrders to stageUpdates
+    }
+
+    private fun parseSummaryToLines(summary: String, fallbackTotal: Int): List<OrderLineItem> {
+        val rawLines = summary.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (rawLines.isEmpty()) {
+            return listOf(OrderLineItem(name = "طلب", price = fallbackTotal.coerceAtLeast(0), quantity = 1))
+        }
+        val parsed = rawLines.map { line ->
+            val parts = line.split("×")
+            val name = parts.getOrNull(0)?.trim().orEmpty().ifBlank { line }
+            val qty = parts.getOrNull(1)?.trim()?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            OrderLineItem(name = name, price = 0, quantity = qty)
+        }
+        val totalQty = parsed.sumOf { it.quantity }.coerceAtLeast(1)
+        val unitEstimate = (fallbackTotal.coerceAtLeast(0)) / totalQty
+        return parsed.map { it.copy(price = unitEstimate) }
     }
 
     // Orders

@@ -7,6 +7,7 @@ import android.location.Location
 import android.location.LocationManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.cloud.CloudOrder
 import com.example.data.local.AppSettingsEntity
 import com.example.data.local.DreamCityDatabase
 import com.example.data.local.DriverEntity
@@ -601,6 +602,46 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             repo.clearClosedOrders()
             _toastMessage.emit("تم مسح الطلبات المغلقة")
+        }
+    }
+
+    private var initialCloudSyncDone = false
+
+    fun syncCloudOrders(
+        cloudOrders: List<CloudOrder>,
+        notifyOnNew: Boolean = false,
+        notifyOnStageChange: Boolean = false,
+        openStaffApp: Boolean = false,
+        openAdminApp: Boolean = false
+    ) {
+        viewModelScope.launch {
+            val (newCount, stageCount) = repo.upsertOrdersFromCloud(cloudOrders)
+            if (initialCloudSyncDone) {
+                if (notifyOnNew && newCount > 0) {
+                    AlertNotifier.postNotification(
+                        context = appCtx,
+                        notificationId = notifSeq++,
+                        title = "طلب جديد عبر الإنترنت!",
+                        body = "وصل $newCount طلب جديد من تطبيق الزبون",
+                        isMessage = false,
+                        openStaffApp = openStaffApp,
+                        openAdminApp = openAdminApp,
+                        soundEnabled = settings.value.soundAlertsEnabled
+                    )
+                } else if (notifyOnStageChange && stageCount > 0) {
+                    AlertNotifier.postNotification(
+                        context = appCtx,
+                        notificationId = notifSeq++,
+                        title = "تحديث حالة طلبك",
+                        body = "تم تحديث حالة طلبك الآن من المطعم",
+                        isMessage = false,
+                        openStaffApp = false,
+                        openAdminApp = false,
+                        soundEnabled = settings.value.soundAlertsEnabled
+                    )
+                }
+            }
+            initialCloudSyncDone = true
         }
     }
 

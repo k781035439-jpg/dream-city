@@ -182,6 +182,20 @@ object ExternalIntents {
         launchSafe(context, intent, "لا يوجد تطبيق بريد إلكتروني متاح")
     }
 
+    fun shareText(context: Context, title: String, text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        launchSafe(context, Intent.createChooser(intent, title), "تعذر فتح قائمة المشاركة")
+    }
+
+    fun openUrl(context: Context, url: String) {
+        val clean = url.trim()
+        if (clean.isBlank()) return
+        launchSafe(context, Intent(Intent.ACTION_VIEW, Uri.parse(clean)), "تعذر فتح الرابط")
+    }
+
     private fun launchSafe(context: Context, intent: Intent, fallbackMsg: String) {
         runCatching {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

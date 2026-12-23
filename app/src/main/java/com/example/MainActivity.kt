@@ -16,10 +16,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,6 +30,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.cloud.CloudRestaurantConfig
+import com.example.data.cloud.CloudSyncRepository
 import com.example.data.model.AppDestination
 import com.example.data.model.CustomerTab
 import com.example.ui.DreamCityViewModel
@@ -39,11 +44,18 @@ import com.example.ui.screens.AppBlockedScreen
 import com.example.ui.screens.CartScreen
 import com.example.ui.screens.CategoriesScreen
 import com.example.ui.screens.CategoryDetailScreen
+import com.example.ui.screens.CloudAuthScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OrderTrackingScreen
 import com.example.ui.screens.OrdersListScreen
 import com.example.ui.screens.SmartPickerScreen
 import com.example.ui.theme.DreamCityTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,8 +71,104 @@ class MainActivity : ComponentActivity() {
 fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
     val context = LocalContext.current
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
-    val settings by vm.settings.collectAsStateWithLifecycle()
     val showSplash by vm.showSplash.collectAsStateWithLifecycle()
+
+    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth -> currentUser = auth.currentUser }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {}
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    DreamCityTheme(themeMode = themeMode) {
+        AtmosphereBackground {
+            if (currentUser == null) {
+                CloudAuthScreen(
+                    appTitle = "مطاعم دريم سيتي",
+                    subtitle = "سجّل الدخول بحساب Google لحفظ طلباتك ومتابعتها عبر الإنترنت لحظياً.",
+                    onAuthSuccess = { currentUser = Firebase.auth.currentUser }
+                )
+            } else {
+                val uid = currentUser!!.uid
+                key(uid) {
+                    CustomerSignedInContent(vm = vm)
+                }
+            }
+
+            SplashScreenOverlay(
+                restaurantName = "مطاعم دريم سيتي",
+                tagline = "طعم أصيل .. جودة عالية",
+                visible = showSplash,
+                isStaffMode = false,
+                onDismiss = vm::dismissSplash
+            )
+        }
+    }
+}
+
+@Composable
+private fun CustomerSignedInContent(vm: DreamCityViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val cloudRepo = remember(context) { CloudSyncRepository(context) }
+
+    val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+    val localSettings by vm.settings.collectAsStateWithLifecycle()
+    var cloudConfig by remember { mutableStateOf<CloudRestaurantConfig?>(null) }
+
+    // Sync Admin master switches live from Firestore
+    LaunchedEffect(cloudRepo) {
+        cloudRepo.observeConfig()
+            .catch { error ->
+                if (error is CancellationException && error.cause == null) throw error
+            }
+            .collect { cfg ->
+                if (cfg != null) cloudConfig = cfg
+            }
+    }
+
+    LaunchedEffect(cloudRepo) {
+        cloudRepo.observeCustomerOrders()
+            .catch { error ->
+                if (error is CancellationException && error.cause == null) throw error
+            }
+            .collect { cloudOrders ->
+                vm.syncCloudOrders(
+                    cloudOrders = cloudOrders,
+                    notifyOnNew = false,
+                    notifyOnStageChange = true
+                )
+            }
+    }
+
+    val settings = remember(localSettings, cloudConfig) {
+        val c = cloudConfig ?: return@remember localSettings
+        localSettings.copy(
+            restaurantName = c.restaurantName,
+            tagline = c.tagline,
+            whatsappNumber = c.whatsappNumber.ifBlank { localSettings.whatsappNumber },
+            defaultDeliveryFee = c.deliveryFee.toInt(),
+            deliveryOnly = c.deliveryOnly,
+            deliveryEnabled = c.deliveryEnabled,
+            customerAppEnabled = c.customerAppEnabled,
+            customerClosedMessage = c.customerClosedMessage,
+            staffAppEnabled = c.staffAppEnabled,
+            soundAlertsEnabled = c.soundAlertsEnabled
+        )
+    }
+
     val currentTab by vm.currentTab.collectAsStateWithLifecycle()
     val destination by vm.currentDestination.collectAsStateWithLifecycle()
 
@@ -87,174 +195,174 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
     var showTableChat by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val notifPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) {}
-
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
-
     LaunchedEffect(Unit) {
         vm.toastMessage.collect { msg ->
             snackbarHostState.showSnackbar(msg)
         }
     }
 
-    DreamCityTheme(themeMode = themeMode) {
-        AtmosphereBackground {
-            if (!settings.customerAppEnabled) {
-                AppBlockedScreen(
-                    title = settings.restaurantName,
-                    message = settings.customerClosedMessage,
-                    isMaintenance = true
+    if (!settings.customerAppEnabled) {
+        AppBlockedScreen(
+            title = settings.restaurantName,
+            message = settings.customerClosedMessage,
+            isMaintenance = true
+        )
+        return
+    }
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (destination is AppDestination.Main) {
+                DreamCityBottomBar(
+                    currentTab = currentTab,
+                    cartCount = cartCount,
+                    onSelectTab = vm::selectTab
                 )
-            } else {
-            Scaffold(
-                containerColor = Color.Transparent,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                bottomBar = {
-                    if (destination is AppDestination.Main) {
-                        DreamCityBottomBar(
-                            currentTab = currentTab,
-                            cartCount = cartCount,
-                            onSelectTab = vm::selectTab
+            }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            when (val dest = destination) {
+                is AppDestination.Main -> {
+                    when (currentTab) {
+                        CustomerTab.HOME -> HomeScreen(
+                            settings = settings,
+                            themeMode = themeMode,
+                            offers = offers,
+                            activeTimeOffers = activeTimeOffers,
+                            popularItems = popularItems,
+                            categoriesWithCount = categoriesWithCount,
+                            searchQuery = searchQuery,
+                            selectedTag = selectedTag,
+                            filteredItems = filteredSearchItems,
+                            onSearchChange = vm::updateSearchQuery,
+                            onTagSelect = vm::selectTag,
+                            onCycleTheme = vm::cycleTheme,
+                            onOpenTableChat = { showTableChat = true },
+                            onOpenSmartPicker = { vm.selectTab(CustomerTab.SMART_PICKER) },
+                            onOpenCategory = { cat -> vm.navigateTo(AppDestination.CategoryDetail(cat)) },
+                            onDishClick = { vm.showDishDetail(it) },
+                            onAddToCart = vm::addToCart
+                        )
+
+                        CustomerTab.CATEGORIES -> CategoriesScreen(
+                            categoriesWithCount = categoriesWithCount,
+                            totalItemsCount = menuItems.size,
+                            onOpenCategory = { cat -> vm.navigateTo(AppDestination.CategoryDetail(cat)) }
+                        )
+
+                        CustomerTab.SMART_PICKER -> SmartPickerScreen(
+                            result = smartResult,
+                            onMoodClick = vm::runMoodSuggestion,
+                            onBuildMeal = vm::runSmartMeal,
+                            onAddComboToCart = vm::addComboToCart
+                        )
+
+                        CustomerTab.CART -> CartScreen(
+                            cartLines = cartLines,
+                            subtotal = cartSubtotal,
+                            settings = settings,
+                            drivers = drivers,
+                            onUpdateQty = vm::updateCartQty,
+                            onReadLocation = { vm.readLastKnownLocation(context) },
+                            onBrowseMenu = { vm.selectTab(CustomerTab.HOME) },
+                            onSubmitOrder = { type, table, cName, cPhone, addr, lat, lng, acc, reqDriver, onOk, onErr ->
+                                val summary = cartLines.joinToString("\n") { "${it.menuItem.name} × ${it.quantity}" }
+                                val subtotalVal = cartSubtotal.toLong()
+                                val feeVal = if (type == "delivery") settings.defaultDeliveryFee.toLong() else 0L
+                                vm.submitOrder(
+                                    type, table, cName, cPhone, addr, lat, lng, acc, reqDriver,
+                                    onSuccess = { orderId, isMerged ->
+                                        scope.launch {
+                                            cloudRepo.createCloudOrder(
+                                                orderCode = orderId,
+                                                type = type,
+                                                tableNumber = table,
+                                                customerName = cName,
+                                                customerPhone = cPhone,
+                                                address = addr,
+                                                lat = lat,
+                                                lng = lng,
+                                                itemsSummary = summary,
+                                                subtotal = subtotalVal,
+                                                deliveryFee = feeVal
+                                            )
+                                        }
+                                        onOk(orderId, isMerged)
+                                    },
+                                    onError = onErr
+                                )
+                            },
+                            onOrderPlaced = { orderId ->
+                                vm.selectTab(CustomerTab.ORDERS)
+                                vm.navigateTo(AppDestination.OrderTracking(orderId))
+                            }
+                        )
+
+                        CustomerTab.ORDERS -> OrdersListScreen(
+                            orders = orders,
+                            onOpenOrder = { id -> vm.navigateTo(AppDestination.OrderTracking(id)) },
+                            onBrowseMenu = { vm.selectTab(CustomerTab.HOME) }
                         )
                     }
                 }
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    when (val dest = destination) {
-                        is AppDestination.Main -> {
-                            when (currentTab) {
-                                CustomerTab.HOME -> HomeScreen(
-                                    settings = settings,
-                                    themeMode = themeMode,
-                                    offers = offers,
-                                    activeTimeOffers = activeTimeOffers,
-                                    popularItems = popularItems,
-                                    categoriesWithCount = categoriesWithCount,
-                                    searchQuery = searchQuery,
-                                    selectedTag = selectedTag,
-                                    filteredItems = filteredSearchItems,
-                                    onSearchChange = vm::updateSearchQuery,
-                                    onTagSelect = vm::selectTag,
-                                    onCycleTheme = vm::cycleTheme,
-                                    onOpenTableChat = { showTableChat = true },
-                                    onOpenSmartPicker = { vm.selectTab(CustomerTab.SMART_PICKER) },
-                                    onOpenCategory = { cat -> vm.navigateTo(AppDestination.CategoryDetail(cat)) },
-                                    onDishClick = { vm.showDishDetail(it) },
-                                    onAddToCart = vm::addToCart
-                                )
 
-                                CustomerTab.CATEGORIES -> CategoriesScreen(
-                                    categoriesWithCount = categoriesWithCount,
-                                    totalItemsCount = menuItems.size,
-                                    onOpenCategory = { cat -> vm.navigateTo(AppDestination.CategoryDetail(cat)) }
-                                )
-
-                                CustomerTab.SMART_PICKER -> SmartPickerScreen(
-                                    result = smartResult,
-                                    onMoodClick = vm::runMoodSuggestion,
-                                    onBuildMeal = vm::runSmartMeal,
-                                    onAddComboToCart = vm::addComboToCart
-                                )
-
-                                CustomerTab.CART -> CartScreen(
-                                    cartLines = cartLines,
-                                    subtotal = cartSubtotal,
-                                    settings = settings,
-                                    drivers = drivers,
-                                    onUpdateQty = vm::updateCartQty,
-                                    onReadLocation = { vm.readLastKnownLocation(context) },
-                                    onBrowseMenu = { vm.selectTab(CustomerTab.HOME) },
-                                    onSubmitOrder = vm::submitOrder,
-                                    onOrderPlaced = { orderId ->
-                                        vm.selectTab(CustomerTab.ORDERS)
-                                        vm.navigateTo(AppDestination.OrderTracking(orderId))
-                                    }
-                                )
-
-                                CustomerTab.ORDERS -> OrdersListScreen(
-                                    orders = orders,
-                                    onOpenOrder = { id -> vm.navigateTo(AppDestination.OrderTracking(id)) },
-                                    onBrowseMenu = { vm.selectTab(CustomerTab.HOME) }
-                                )
-                            }
-                        }
-
-                        is AppDestination.CategoryDetail -> {
-                            val catItems = remember(menuItems, dest.categoryName) {
-                                menuItems.filter { it.category == dest.categoryName }
-                            }
-                            CategoryDetailScreen(
-                                categoryName = dest.categoryName,
-                                items = catItems,
-                                onBack = vm::popBack,
-                                onDishClick = { vm.showDishDetail(it) },
-                                onAddToCart = vm::addToCart
-                            )
-                        }
-
-                        is AppDestination.OrderTracking -> {
-                            val order = orders.firstOrNull { it.id == dest.orderId }
-                            val msgs = remember(allOrderMessages, dest.orderId) {
-                                allOrderMessages.filter { it.orderId == dest.orderId }
-                            }
-                            OrderTrackingScreen(
-                                order = order,
-                                messages = msgs,
-                                settings = settings,
-                                drivers = drivers,
-                                onBack = vm::popBack,
-                                onSendMessage = { ch, txt ->
-                                    vm.sendOrderMessage(dest.orderId, "customer", ch, txt)
-                                }
-                            )
-                        }
-
-                        is AppDestination.Staff -> {
-                            // Staff UI lives in the dedicated StaffActivity launcher app.
-                            vm.popBack()
-                        }
+                is AppDestination.CategoryDetail -> {
+                    val catItems = remember(menuItems, dest.categoryName) {
+                        menuItems.filter { it.category == dest.categoryName }
                     }
+                    CategoryDetailScreen(
+                        categoryName = dest.categoryName,
+                        items = catItems,
+                        onBack = vm::popBack,
+                        onDishClick = { vm.showDishDetail(it) },
+                        onAddToCart = vm::addToCart
+                    )
                 }
-            }
 
-            selectedDish?.let { dish ->
-                val paired = remember(dish, menuItems) { vm.suggestDrinkFor(dish) }
-                DishDetailDialog(
-                    item = dish,
-                    suggestedDrink = paired,
-                    onDismiss = { vm.showDishDetail(null) },
-                    onAddDish = vm::addToCart
-                )
-            }
+                is AppDestination.OrderTracking -> {
+                    val order = orders.firstOrNull { it.id == dest.orderId }
+                    val msgs = remember(allOrderMessages, dest.orderId) {
+                        allOrderMessages.filter { it.orderId == dest.orderId }
+                    }
+                    OrderTrackingScreen(
+                        order = order,
+                        messages = msgs,
+                        settings = settings,
+                        drivers = drivers,
+                        onBack = vm::popBack,
+                        onSendMessage = { ch, txt ->
+                            vm.sendOrderMessage(dest.orderId, "customer", ch, txt)
+                        }
+                    )
+                }
 
-            if (showTableChat) {
-                TableChatDialog(
-                    messages = kitchenMessages,
-                    onSend = vm::sendKitchenMessage,
-                    onDismiss = { showTableChat = false }
-                )
-            }
-
-            SplashScreenOverlay(
-                restaurantName = settings.restaurantName,
-                tagline = settings.tagline,
-                visible = showSplash,
-                isStaffMode = false,
-                onDismiss = vm::dismissSplash
-            )
+                is AppDestination.Staff -> vm.popBack()
             }
         }
+    }
+
+    selectedDish?.let { dish ->
+        val paired = remember(dish, menuItems) { vm.suggestDrinkFor(dish) }
+        DishDetailDialog(
+            item = dish,
+            suggestedDrink = paired,
+            onDismiss = { vm.showDishDetail(null) },
+            onAddDish = vm::addToCart
+        )
+    }
+
+    if (showTableChat) {
+        TableChatDialog(
+            messages = kitchenMessages,
+            onSend = vm::sendKitchenMessage,
+            onDismiss = { showTableChat = false }
+        )
     }
 }

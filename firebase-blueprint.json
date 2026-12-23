@@ -1,0 +1,128 @@
+{
+  "entities": {
+    "RestaurantConfig": {
+      "title": "RestaurantConfig",
+      "description": "Public restaurant configuration and master switches managed by Admin.",
+      "type": "object",
+      "properties": {
+        "restaurantName": { "type": "string", "description": "Display name of the restaurant." },
+        "tagline": { "type": "string", "description": "Restaurant motto/subtitle." },
+        "whatsappNumber": { "type": "string", "description": "Public WhatsApp order number." },
+        "deliveryFee": { "type": "integer", "description": "Default delivery fee in YR." },
+        "deliveryOnly": { "type": "boolean", "description": "Whether ordering is restricted to delivery." },
+        "deliveryEnabled": { "type": "boolean", "description": "Master switch for delivery service." },
+        "customerAppEnabled": { "type": "boolean", "description": "Master switch for Customer app." },
+        "customerClosedMessage": { "type": "string", "description": "Message shown when Customer app is paused." },
+        "staffAppEnabled": { "type": "boolean", "description": "Master switch for Staff Operations app." },
+        "soundAlertsEnabled": { "type": "boolean", "description": "Sound alerts default." },
+        "menuWebUrl": { "type": "string", "description": "Shareable web menu URL for customers without the app." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["restaurantName", "deliveryEnabled", "customerAppEnabled", "staffAppEnabled", "updatedAt"]
+    },
+    "AdminPrivateConfig": {
+      "title": "AdminPrivateConfig",
+      "description": "Private admin-only settings such as recovery email.",
+      "type": "object",
+      "properties": {
+        "recoveryEmail": { "type": "string", "description": "Email used for Admin PIN recovery." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["recoveryEmail", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Menu item synced across Customer, Staff, and Admin apps.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Dish name in Arabic." },
+        "price": { "type": "integer", "description": "Price in YR." },
+        "category": { "type": "string", "description": "Menu category name." },
+        "available": { "type": "boolean", "description": "Availability flag." },
+        "featured": { "type": "boolean", "description": "Featured/popular flag." },
+        "imageUrl": { "type": "string", "description": "Optional remote HTTPS image URL." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["name", "price", "category", "available", "updatedAt"]
+    },
+    "StaffRequest": {
+      "title": "StaffRequest",
+      "description": "Employee access approval request keyed by verified Google UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Verified Google Firebase Auth UID." },
+        "email": { "type": "string", "description": "Verified Google email address." },
+        "staffName": { "type": "string", "description": "Employee full name." },
+        "phone": { "type": "string", "description": "Employee phone number." },
+        "role": { "type": "string", "enum": ["cashier", "driver", "kitchen"], "description": "Requested staff role." },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "revoked"], "description": "Approval status controlled by Admin." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["uid", "email", "staffName", "phone", "role", "status", "createdAt", "updatedAt"]
+    },
+    "CloudOrder": {
+      "title": "CloudOrder",
+      "description": "Customer order synced live between Customer, Staff, and Admin apps.",
+      "type": "object",
+      "properties": {
+        "customerUid": { "type": "string", "description": "Authenticated customer UID." },
+        "orderCode": { "type": "string", "description": "Short order tracking code (e.g., DC-1042)." },
+        "type": { "type": "string", "enum": ["delivery", "table"], "description": "Order fulfillment type." },
+        "tableNumber": { "type": "string", "description": "Table number for dine-in orders." },
+        "customerName": { "type": "string", "description": "Customer name for delivery orders." },
+        "customerPhone": { "type": "string", "description": "Customer phone number." },
+        "address": { "type": "string", "description": "Delivery address." },
+        "lat": { "type": "number", "description": "Optional GPS latitude." },
+        "lng": { "type": "number", "description": "Optional GPS longitude." },
+        "itemsSummary": { "type": "string", "description": "Readable summary of ordered dishes and quantities." },
+        "subtotal": { "type": "integer", "description": "Items subtotal in YR." },
+        "deliveryFee": { "type": "integer", "description": "Delivery fee in YR." },
+        "total": { "type": "integer", "description": "Total amount in YR." },
+        "stage": { "type": "string", "enum": ["pending", "preparing", "ready", "assigned", "on_the_way", "delivered", "cancelled"], "description": "Fulfillment stage." },
+        "assignedDriverUid": { "type": "string", "description": "Optional assigned driver UID." },
+        "assignedDriverName": { "type": "string", "description": "Optional assigned driver display name." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["customerUid", "orderCode", "type", "itemsSummary", "subtotal", "deliveryFee", "total", "stage", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized extra admin UID entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Admin user UID." },
+        "email": { "type": "string", "description": "Admin email." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/restaurantConfig/{configId}": {
+      "schema": { "$ref": "#/entities/RestaurantConfig" },
+      "description": "Singleton public restaurant config (doc id: main)."
+    },
+    "/adminConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AdminPrivateConfig" },
+      "description": "Admin-only private settings (doc id: private)."
+    },
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Cloud menu catalog items."
+    },
+    "/staffRequests/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRequest" },
+      "description": "Verified employee access approval requests keyed by Google UID."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CloudOrder" },
+      "description": "Live restaurant orders shared securely between customer, approved staff, and admin."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Extra authorized admin user documents."
+    }
+  }
+}

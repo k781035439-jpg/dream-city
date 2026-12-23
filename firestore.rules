@@ -1,0 +1,238 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'k781035439@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isApprovedStaff() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/staffRequests/$(request.auth.uid))
+        && get(/databases/$(database)/documents/staffRequests/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidRestaurantConfig(data) {
+      return data.keys().hasAll(['restaurantName', 'deliveryEnabled', 'customerAppEnabled', 'staffAppEnabled', 'updatedAt'])
+        && data.keys().hasOnly([
+          'restaurantName', 'tagline', 'whatsappNumber', 'deliveryFee',
+          'deliveryOnly', 'deliveryEnabled', 'customerAppEnabled',
+          'customerClosedMessage', 'staffAppEnabled', 'soundAlertsEnabled',
+          'menuWebUrl', 'updatedAt'
+        ])
+        && data.restaurantName is string && data.restaurantName.size() >= 1 && data.restaurantName.size() <= 100
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 200))
+        && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 30))
+        && (!('deliveryFee' in data) || (data.deliveryFee is int && data.deliveryFee >= 0 && data.deliveryFee <= 500000))
+        && (!('deliveryOnly' in data) || data.deliveryOnly is bool)
+        && data.deliveryEnabled is bool
+        && data.customerAppEnabled is bool
+        && (!('customerClosedMessage' in data) || (data.customerClosedMessage is string && data.customerClosedMessage.size() <= 300))
+        && data.staffAppEnabled is bool
+        && (!('soundAlertsEnabled' in data) || data.soundAlertsEnabled is bool)
+        && (!('menuWebUrl' in data) || (data.menuWebUrl is string && data.menuWebUrl.size() <= 300))
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminPrivateConfig(data) {
+      return data.keys().hasAll(['recoveryEmail', 'updatedAt'])
+        && data.keys().hasOnly(['recoveryEmail', 'updatedAt'])
+        && data.recoveryEmail is string && data.recoveryEmail.size() <= 160
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll(['name', 'price', 'category', 'available', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'price', 'category', 'available', 'featured', 'imageUrl', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.price is int && data.price >= 0 && data.price <= 5000000
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.available is bool
+        && (!('featured' in data) || data.featured is bool)
+        && (!('imageUrl' in data) || data.imageUrl == null || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStaffRequest(data) {
+      return data.keys().hasAll(['uid', 'email', 'staffName', 'phone', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'staffName', 'phone', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 160
+        && data.staffName is string && data.staffName.size() >= 2 && data.staffName.size() <= 80
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30
+        && data.role in ['cashier', 'driver', 'kitchen']
+        && data.status in ['pending', 'approved', 'rejected', 'revoked']
+        && data.createdAt is timestamp
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['customerUid', 'orderCode', 'type', 'itemsSummary', 'subtotal', 'deliveryFee', 'total', 'stage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'customerUid', 'orderCode', 'type', 'tableNumber', 'customerName',
+          'customerPhone', 'address', 'lat', 'lng', 'itemsSummary',
+          'subtotal', 'deliveryFee', 'total', 'stage',
+          'assignedDriverUid', 'assignedDriverName', 'createdAt', 'updatedAt'
+        ])
+        && data.customerUid is string && data.customerUid.size() >= 1 && data.customerUid.size() <= 128
+        && data.orderCode is string && data.orderCode.size() >= 2 && data.orderCode.size() <= 30
+        && data.type in ['delivery', 'table']
+        && (!('tableNumber' in data) || (data.tableNumber is string && data.tableNumber.size() <= 20))
+        && (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 100))
+        && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 30))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 300))
+        && (!('lat' in data) || data.lat == null || data.lat is number)
+        && (!('lng' in data) || data.lng == null || data.lng is number)
+        && data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 2000
+        && data.subtotal is int && data.subtotal >= 0 && data.subtotal <= 50000000
+        && data.deliveryFee is int && data.deliveryFee >= 0 && data.deliveryFee <= 500000
+        && data.total is int && data.total >= 0 && data.total <= 50500000
+        && data.stage in ['pending', 'preparing', 'ready', 'assigned', 'on_the_way', 'delivered', 'cancelled']
+        && (!('assignedDriverUid' in data) || data.assignedDriverUid == null || (data.assignedDriverUid is string && data.assignedDriverUid.size() <= 128))
+        && (!('assignedDriverName' in data) || data.assignedDriverName == null || (data.assignedDriverName is string && data.assignedDriverName.size() <= 80))
+        && data.createdAt is timestamp
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 160
+        && isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Public restaurant config (no PII)
+    match /restaurantConfig/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(configId) && isValidRestaurantConfig(incoming());
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // 2. Private admin config (recovery email)
+    match /adminConfig/{configId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(configId) && isValidAdminPrivateConfig(incoming());
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // 3. Menu catalog (no PII)
+    match /menuItems/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId);
+      allow list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(itemId) && isValidMenuItem(incoming());
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // 4. Staff access requests (keyed by verified Google UID)
+    match /staffRequests/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidStaffRequest(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && isValidTimestamp(incoming().createdAt);
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && isValidStaffRequest(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (
+            request.auth.uid == uid
+            && existing().status == 'rejected'
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['staffName', 'phone', 'role', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 5. Cloud orders (customer owns own orders; approved staff & admin manage all)
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (
+        existing().customerUid == request.auth.uid
+        || isAdmin()
+        || isApprovedStaff()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.customerUid == request.auth.uid
+        || isAdmin()
+        || isApprovedStaff()
+      );
+      allow create: if isSignedIn()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().customerUid == request.auth.uid
+        && incoming().stage == 'pending'
+        && isValidTimestamp(incoming().createdAt);
+      allow update: if isSignedIn()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().customerUid == existing().customerUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (
+            isApprovedStaff()
+            && existing().stage != 'delivered'
+            && existing().stage != 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'stage', 'assignedDriverUid', 'assignedDriverName',
+              'deliveryFee', 'total', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // 6. Extra authorized admins
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) && isValidAdminMember(incoming());
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+  }
+}

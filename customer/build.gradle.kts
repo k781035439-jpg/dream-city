@@ -54,11 +54,25 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     dependenciesInfo {
         includeInApk = false
         includeInBundle = true
+    }
+}
+
+// Read the real OAuth web client ID from app/google-services.json (client_type == 3)
+// so standalone APKs compile cleanly without hardcoding credentials in source code.
+run {
+    val gsFile = file("${rootDir}/app/google-services.json")
+    if (gsFile.exists()) {
+        val text = gsFile.readText()
+        val m = Regex(""""client_id"\s*:\s*"([^"]+)"\s*,\s*"client_type"\s*:\s*3""").find(text)
+        if (m != null) {
+            android.defaultConfig.resValue("string", "default_web_client_id", m.groupValues[1])
+        }
     }
 }
 
@@ -75,6 +89,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
+    implementation(platform(libs.firebase.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.compose.material.icons.extended)
@@ -88,6 +103,11 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.room.runtime)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.auth)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.core)
     debugImplementation(libs.androidx.compose.ui.tooling)

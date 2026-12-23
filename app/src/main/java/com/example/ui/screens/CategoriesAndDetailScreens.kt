@@ -125,22 +125,35 @@ fun CategoryDetailScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             item {
+                val heroRes = remember(categoryName) { com.example.ui.components.categoryFoodDrawableRes(categoryName) }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(148.dp)
                         .clip(RoundedCornerShape(22.dp))
                         .background(Brush.linearGradient(listOf(visual.startColor, visual.endColor)))
-                        .padding(14.dp)
                 ) {
-                    Icon(
-                        imageVector = visual.icon,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.16f),
-                        modifier = Modifier
-                            .size(96.dp)
-                            .align(Alignment.CenterEnd)
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = heroRes),
+                        contentDescription = categoryName,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.80f))
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,

@@ -176,6 +176,14 @@ fun DreamCityLogoBadge(
     }
 }
 
+fun categoryFoodDrawableRes(category: String): Int = when {
+    category.contains("بحري") || category.contains("سمك") -> R.drawable.img_food_seafood
+    category.contains("مشروب") || category.contains("عصير") -> R.drawable.img_food_drinks
+    category.contains("حلوي") || category.contains("مثلج") || category.contains("فتة") || category.contains("فطور") -> R.drawable.img_food_desserts
+    category.contains("شاورما") || category.contains("بروست") || category.contains("بيتزا") || category.contains("برجر") || category.contains("مقبلات") || category.contains("سلط") -> R.drawable.img_food_shawarma_burger
+    else -> R.drawable.img_food_grills
+}
+
 @Composable
 fun DishImage(
     imagePath: String,
@@ -185,6 +193,7 @@ fun DishImage(
     modifier: Modifier = Modifier
 ) {
     val visual = remember(category) { DreamCityCatalog.visualFor(category) }
+    val drawableRes = remember(category) { categoryFoodDrawableRes(category) }
     val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = imagePath) {
         value = if (imagePath.isNotBlank()) {
             withContext(Dispatchers.IO) { ImageStorage.loadImageBitmap(imagePath) }
@@ -202,11 +211,20 @@ fun DishImage(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            Icon(
-                imageVector = visual.icon,
+            Image(
+                painter = painterResource(id = drawableRes),
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = 0.88f),
-                modifier = Modifier.size(iconSize)
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f))
+                        )
+                    )
             )
         }
     }
@@ -424,6 +442,7 @@ fun CategoryCard(
     modifier: Modifier = Modifier
 ) {
     val visual = remember(categoryName) { DreamCityCatalog.visualFor(categoryName) }
+    val drawableRes = remember(categoryName) { categoryFoodDrawableRes(categoryName) }
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -434,43 +453,51 @@ fun CategoryCard(
             .aspectRatio(1.12f)
             .testTag("category_card_$categoryName")
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.linearGradient(listOf(visual.startColor, visual.endColor)))
-                .padding(12.dp)
-        ) {
-            // Subtle decorative glow
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(id = drawableRes),
+                contentDescription = categoryName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
             Box(
                 modifier = Modifier
-                    .size(72.dp)
-                    .align(Alignment.TopEnd)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Black.copy(alpha = 0.25f),
+                                Color.Black.copy(alpha = 0.78f)
+                            )
+                        )
+                    )
             )
-
-            // Item count badge
-            Surface(
-                color = Color.Black.copy(alpha = 0.42f),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.align(Alignment.TopEnd)
-            ) {
-                Text(
-                    text = "$itemCount صنف",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFFFD88A),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
-
-            Icon(
-                imageVector = visual.icon,
-                contentDescription = categoryName,
-                tint = Color.White.copy(alpha = 0.92f),
+            Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .align(Alignment.TopStart)
-            )
+                    .fillMaxSize()
+                    .padding(12.dp)
+            ) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.56f),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.align(Alignment.TopEnd)
+                ) {
+                    Text(
+                        text = "$itemCount صنف",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFFFD88A),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+
+                Icon(
+                    imageVector = visual.icon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier
+                        .size(28.dp)
+                        .align(Alignment.TopStart)
+                )
 
             Column(
                 modifier = Modifier
@@ -493,6 +520,7 @@ fun CategoryCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
             }
         }
     }
