@@ -50,11 +50,13 @@ import com.example.data.cloud.CloudRestaurantConfig
 import com.example.data.cloud.CloudStaffRequest
 import com.example.data.cloud.CloudSyncRepository
 import com.example.data.cloud.DEFAULT_WEB_MENU_URL
+import com.example.data.cloud.FirebaseInitHelper
 import com.example.ui.DreamCityViewModel
 import com.example.ui.components.AtmosphereBackground
 import com.example.ui.components.SplashScreenOverlay
 import com.example.ui.screens.AdminControlHubScreen
 import com.example.ui.screens.AdminMenuScreen
+import com.example.ui.screens.AppBlockedScreen
 import com.example.ui.screens.CloudAuthScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.SettingsScreen
@@ -98,8 +100,12 @@ fun DreamCityAdminApp(vm: DreamCityViewModel = viewModel()) {
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val showSplash by vm.showSplash.collectAsStateWithLifecycle()
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    DisposableEffect(Unit) {
+    val firebaseReady = remember(context) { FirebaseInitHelper.ensureReady(context) }
+    var currentUser by remember(firebaseReady) {
+        mutableStateOf(if (firebaseReady) Firebase.auth.currentUser else null)
+    }
+    DisposableEffect(firebaseReady) {
+        if (!firebaseReady) return@DisposableEffect onDispose {}
         val listener = FirebaseAuth.AuthStateListener { auth -> currentUser = auth.currentUser }
         Firebase.auth.addAuthStateListener(listener)
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
@@ -119,7 +125,13 @@ fun DreamCityAdminApp(vm: DreamCityViewModel = viewModel()) {
 
     DreamCityTheme(themeMode = themeMode) {
         AtmosphereBackground {
-            if (currentUser == null) {
+            if (!firebaseReady) {
+                AppBlockedScreen(
+                    title = "إعداد الاتصال السحابي غير مكتمل",
+                    message = "تحتاج هذه النسخة إلى ملف إعدادات Firebase لإتمام الاتصال عبر الإنترنت.",
+                    isMaintenance = false
+                )
+            } else if (currentUser == null) {
                 CloudAuthScreen(
                     appTitle = "مدير دريم سيتي",
                     subtitle = "سجّل الدخول بحساب Google المخصص للإدارة للتحكم الكامل بالتطبيقات الثلاثة عبر الإنترنت.",

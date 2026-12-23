@@ -42,6 +42,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.cloud.CloudRestaurantConfig
 import com.example.data.cloud.CloudStaffRequest
 import com.example.data.cloud.CloudSyncRepository
+import com.example.data.cloud.FirebaseInitHelper
 import com.example.data.cloud.localStageKeyToCloud
 import com.example.ui.DreamCityViewModel
 import com.example.ui.components.AtmosphereBackground
@@ -84,8 +85,12 @@ fun DreamCityOperationsApp(vm: DreamCityViewModel = viewModel()) {
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val showSplash by vm.showSplash.collectAsStateWithLifecycle()
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    DisposableEffect(Unit) {
+    val firebaseReady = remember(context) { FirebaseInitHelper.ensureReady(context) }
+    var currentUser by remember(firebaseReady) {
+        mutableStateOf(if (firebaseReady) Firebase.auth.currentUser else null)
+    }
+    DisposableEffect(firebaseReady) {
+        if (!firebaseReady) return@DisposableEffect onDispose {}
         val listener = FirebaseAuth.AuthStateListener { auth -> currentUser = auth.currentUser }
         Firebase.auth.addAuthStateListener(listener)
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
@@ -105,7 +110,13 @@ fun DreamCityOperationsApp(vm: DreamCityViewModel = viewModel()) {
 
     DreamCityTheme(themeMode = themeMode) {
         AtmosphereBackground {
-            if (currentUser == null) {
+            if (!firebaseReady) {
+                AppBlockedScreen(
+                    title = "إعداد الاتصال السحابي غير مكتمل",
+                    message = "تحتاج هذه النسخة إلى ملف إعدادات Firebase لإتمام الاتصال عبر الإنترنت.",
+                    isMaintenance = false
+                )
+            } else if (currentUser == null) {
                 CloudAuthScreen(
                     appTitle = "عمليات دريم سيتي",
                     subtitle = "سجّل الدخول بحساب Google الموثّق لطلب إذن الدخول من الإدارة واستقبال الطلبات أونلاين.",

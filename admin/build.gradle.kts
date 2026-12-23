@@ -65,13 +65,34 @@ android {
 
 run {
     val gsFile = file("${rootDir}/app/google-services.json")
-    val webClientId = if (gsFile.exists()) {
-        val text = gsFile.readText()
-        Regex(""""client_id"\s*:\s*"([^"]+)"\s*,\s*"client_type"\s*:\s*3""").find(text)?.groupValues?.get(1).orEmpty()
-    } else {
-        ""
-    }
+    val text = if (gsFile.exists()) gsFile.readText() else ""
+    fun extract(pattern: String): String =
+        Regex(pattern).find(text)?.groupValues?.get(1).orEmpty()
+
+    val webClientId = extract(""""client_id"\s*:\s*"([^"]+)"\s*,\s*"client_type"\s*:\s*3""")
+    val projectNumber = extract(""""project_number"\s*:\s*"([^"]+)"""")
+    val projectId = extract(""""project_id"\s*:\s*"([^"]+)"""")
+    val storageBucket = extract(""""storage_bucket"\s*:\s*"([^"]+)"""")
+    val apiKey = extract(""""current_key"\s*:\s*"([^"]+)"""")
+    val mobileSdkAppId = extract(""""mobilesdk_app_id"\s*:\s*"([^"]+)"""")
+
     android.defaultConfig.resValue("string", "default_web_client_id", webClientId)
+    if (mobileSdkAppId.isNotEmpty()) {
+        android.defaultConfig.resValue("string", "google_app_id", mobileSdkAppId)
+    }
+    if (apiKey.isNotEmpty()) {
+        android.defaultConfig.resValue("string", "google_api_key", apiKey)
+        android.defaultConfig.resValue("string", "google_crash_reporting_api_key", apiKey)
+    }
+    if (projectNumber.isNotEmpty()) {
+        android.defaultConfig.resValue("string", "gcm_defaultSenderId", projectNumber)
+    }
+    if (storageBucket.isNotEmpty()) {
+        android.defaultConfig.resValue("string", "google_storage_bucket", storageBucket)
+    }
+    if (projectId.isNotEmpty()) {
+        android.defaultConfig.resValue("string", "project_id", projectId)
+    }
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
