@@ -139,3 +139,21 @@ interface SettingsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(settings: AppSettingsEntity)
 }
+
+@Dao
+interface StaffAccessDao {
+    @Query("SELECT * FROM staff_access_requests ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<StaffAccessRequestEntity>>
+
+    @Query("SELECT * FROM staff_access_requests WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): StaffAccessRequestEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(request: StaffAccessRequestEntity): Long
+
+    @Update
+    suspend fun update(request: StaffAccessRequestEntity)
+
+    @Delete
+    suspend fun delete(request: StaffAccessRequestEntity)
+}

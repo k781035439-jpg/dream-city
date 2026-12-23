@@ -24,4 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Dream City"
 
-include(":app")
+include(":app", ":customer", ":staff", ":admin")

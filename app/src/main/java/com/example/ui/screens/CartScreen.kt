@@ -108,7 +108,11 @@ fun CartScreen(
     onOrderPlaced: (orderId: String) -> Unit
 ) {
     val context = LocalContext.current
-    var mode by remember(settings.deliveryOnly) { mutableStateOf("delivery") }
+    val deliveryBlocked = !settings.deliveryEnabled
+    val bothUnavailable = deliveryBlocked && settings.deliveryOnly
+    var mode by remember(settings.deliveryOnly, settings.deliveryEnabled) {
+        mutableStateOf(if (deliveryBlocked && !settings.deliveryOnly) "table" else "delivery")
+    }
     var tableNumber by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -291,7 +295,27 @@ fun CartScreen(
                 ) {
                     SectionHeader(title = "تفاصيل الطلب")
 
-                    if (!settings.deliveryOnly) {
+                    if (deliveryBlocked) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (bothUnavailable) {
+                                    "خدمة التوصيل متوقفة مؤقتاً من الإدارة ولا يمكن إرسال طلبات حالياً."
+                                } else {
+                                    "خدمة التوصيل متوقفة مؤقتاً من الإدارة. يمكنك الطلب داخل المطعم فقط."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+
+                    if (!settings.deliveryOnly && !deliveryBlocked) {
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                             SegmentedButton(
                                 selected = mode == "delivery",
@@ -464,13 +488,17 @@ fun CartScreen(
                                 { err -> errorMsg = err }
                             )
                         },
+                        enabled = !bothUnavailable,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 54.dp)
                             .testTag("submit_order_button")
                     ) {
-                        Text("إرسال الطلب الآن", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (bothUnavailable) "الطلبات متوقفة مؤقتاً" else "إرسال الطلب الآن",
+                            style = MaterialTheme.typography.titleMedium
+                        )
                     }
 
                     Row(

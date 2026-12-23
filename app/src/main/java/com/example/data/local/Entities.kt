@@ -101,5 +101,21 @@ data class AppSettingsEntity(
     val resetCode: String = "",
     val resetCodeExpiresAt: Long = 0L,
     val defaultDeliveryFee: Int = 0,
-    val soundAlertsEnabled: Boolean = true
+    val soundAlertsEnabled: Boolean = true,
+    val customerAppEnabled: Boolean = true,
+    val customerClosedMessage: String = "المطعم مغلق مؤقتاً، نعود لخدمتكم قريباً",
+    val staffAppEnabled: Boolean = true,
+    val deliveryEnabled: Boolean = true
+)
+
+@Entity(tableName = "staff_access_requests")
+data class StaffAccessRequestEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val staffName: String,
+    val role: String, // "cashier", "driver", "kitchen"
+    val phone: String = "",
+    val status: String = "pending", // "pending", "approved", "rejected", "revoked"
+    val assignedPin: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
 )

@@ -58,19 +58,39 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Build Debug APK
+      - name: Build 3 Separate APKs (Customer, Staff, Admin)
         run: |
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :customer:assembleDebug :staff:assembleDebug :admin:assembleDebug --no-daemon --stacktrace
           else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle :customer:assembleDebug :staff:assembleDebug :admin:assembleDebug --no-daemon --stacktrace
           fi
+          mkdir -p out-apks/customer out-apks/staff out-apks/admin
+          cp customer/build/outputs/apk/debug/customer-debug.apk out-apks/customer/DreamCity-Customer.apk
+          cp staff/build/outputs/apk/debug/staff-debug.apk out-apks/staff/DreamCity-Staff.apk
+          cp admin/build/outputs/apk/debug/admin-debug.apk out-apks/admin/DreamCity-Admin.apk
 
-      - name: Upload APK artifact
+      - name: Upload 1 - Customer APK (Menu Only)
         uses: actions/upload-artifact@v4
         with:
-          name: DreamCity-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: DreamCity-Customer-APK
+          path: out-apks/customer/DreamCity-Customer.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload 2 - Staff APK (Cashier, Drivers, Kitchen)
+        uses: actions/upload-artifact@v4
+        with:
+          name: DreamCity-Staff-APK
+          path: out-apks/staff/DreamCity-Staff.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload 3 - Admin APK (Private Controller)
+        uses: actions/upload-artifact@v4
+        with:
+          name: DreamCity-Admin-APK
+          path: out-apks/admin/DreamCity-Admin.apk
           if-no-files-found: error
           retention-days: 30

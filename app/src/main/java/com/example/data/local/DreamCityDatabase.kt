@@ -19,9 +19,10 @@ import org.json.JSONObject
         OrderMessageEntity::class,
         KitchenMessageEntity::class,
         DriverEntity::class,
-        AppSettingsEntity::class
+        AppSettingsEntity::class,
+        StaffAccessRequestEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class DreamCityDatabase : RoomDatabase() {
@@ -32,6 +33,7 @@ abstract class DreamCityDatabase : RoomDatabase() {
     abstract fun kitchenMessageDao(): KitchenMessageDao
     abstract fun driverDao(): DriverDao
     abstract fun settingsDao(): SettingsDao
+    abstract fun staffAccessDao(): StaffAccessDao
 
     suspend fun ensureSeeded(context: Context) = withContext(Dispatchers.IO) {
         if (menuDao().count() == 0) {
@@ -158,13 +160,36 @@ abstract class DreamCityDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN customerAppEnabled INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN customerClosedMessage TEXT NOT NULL DEFAULT 'المطعم مغلق مؤقتاً، نعود لخدمتكم قريباً'")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN staffAppEnabled INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN deliveryEnabled INTEGER NOT NULL DEFAULT 1")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS staff_access_requests (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        staffName TEXT NOT NULL,
+                        role TEXT NOT NULL,
+                        phone TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        assignedPin TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): DreamCityDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     DreamCityDatabase::class.java,
                     "dream_city_db"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
         }
     }

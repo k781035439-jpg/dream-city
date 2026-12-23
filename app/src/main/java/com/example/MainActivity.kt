@@ -35,6 +35,7 @@ import com.example.ui.components.DishDetailDialog
 import com.example.ui.components.DreamCityBottomBar
 import com.example.ui.components.SplashScreenOverlay
 import com.example.ui.components.TableChatDialog
+import com.example.ui.screens.AppBlockedScreen
 import com.example.ui.screens.CartScreen
 import com.example.ui.screens.CategoriesScreen
 import com.example.ui.screens.CategoryDetailScreen
@@ -106,6 +107,13 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
 
     DreamCityTheme(themeMode = themeMode) {
         AtmosphereBackground {
+            if (!settings.customerAppEnabled) {
+                AppBlockedScreen(
+                    title = settings.restaurantName,
+                    message = settings.customerClosedMessage,
+                    isMaintenance = true
+                )
+            } else {
             Scaffold(
                 containerColor = Color.Transparent,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -246,6 +254,7 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
                 isStaffMode = false,
                 onDismiss = vm::dismissSplash
             )
+            }
         }
     }
 }

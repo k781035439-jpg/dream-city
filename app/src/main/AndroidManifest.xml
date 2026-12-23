@@ -17,7 +17,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication">
 
-        <!-- Customer App Entry Point -->
+        <!-- 1) Customer App Entry Point -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -33,7 +33,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Staff, Cashier, Driver, Kitchen & Admin App Entry Point -->
+        <!-- 2) Staff Operations App (Cashier, Kitchen & Drivers only - requires Admin Approval) -->
         <activity
             android:name=".StaffActivity"
             android:exported="true"
@@ -41,6 +41,22 @@
             android:icon="@mipmap/ic_staff_launcher"
             android:roundIcon="@mipmap/ic_staff_launcher_round"
             android:taskAffinity="com.aistudio.dreamcity.staff"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.MyApplication">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 3) Dedicated Admin Super-App (Full Control Over All 3 Apps & Staff Approvals) -->
+        <activity
+            android:name=".AdminActivity"
+            android:exported="true"
+            android:label="@string/admin_app_name"
+            android:icon="@mipmap/ic_admin_launcher"
+            android:roundIcon="@mipmap/ic_admin_launcher_round"
+            android:taskAffinity="com.aistudio.dreamcity.admin"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.MyApplication">
             <intent-filter>

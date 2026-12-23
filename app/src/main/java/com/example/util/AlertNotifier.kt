@@ -19,9 +19,7 @@ import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.example.MainActivity
 import com.example.R
-import com.example.StaffActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -121,6 +119,7 @@ object AlertNotifier {
         body: String,
         isMessage: Boolean = false,
         openStaffApp: Boolean = false,
+        openAdminApp: Boolean = false,
         soundEnabled: Boolean = true
     ) {
         ensureChannels(context)
@@ -135,8 +134,14 @@ object AlertNotifier {
             if (!granted) return
         }
 
-        val targetClass = if (openStaffApp) StaffActivity::class.java else MainActivity::class.java
-        val intent = Intent(context, targetClass).apply {
+        val targetClassName = when {
+            openAdminApp -> "com.example.AdminActivity"
+            openStaffApp -> "com.example.StaffActivity"
+            else -> "com.example.MainActivity"
+        }
+        val intent = (resolveActivityIntent(context, targetClassName)
+            ?: context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?: Intent()).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val pi = PendingIntent.getActivity(
@@ -146,11 +151,17 @@ object AlertNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val smallIcon = if (context.applicationInfo.icon != 0) {
+            context.applicationInfo.icon
+        } else {
+            R.mipmap.ic_launcher
+        }
+
         val notification = NotificationCompat.Builder(
             context,
             if (isMessage) CHANNEL_MESSAGES else CHANNEL_ORDERS
         )
-            .setSmallIcon(if (openStaffApp) R.mipmap.ic_staff_launcher else R.mipmap.ic_launcher)
+            .setSmallIcon(smallIcon)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -162,5 +173,12 @@ object AlertNotifier {
         runCatching {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
         }
+    }
+
+    private fun resolveActivityIntent(context: Context, className: String): Intent? {
+        return runCatching {
+            val clazz = Class.forName(className)
+            Intent(context, clazz)
+        }.getOrNull()
     }
 }

@@ -14,6 +14,7 @@ import com.example.data.local.KitchenMessageEntity
 import com.example.data.local.MenuItemEntity
 import com.example.data.local.OrderEntity
 import com.example.data.local.OrderMessageEntity
+import com.example.data.local.StaffAccessRequestEntity
 import com.example.data.model.AppDestination
 import com.example.data.model.CustomerTab
 import com.example.data.model.DailyReportSummary
@@ -127,6 +128,13 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
 
     val drivers: StateFlow<List<DriverEntity>> = repo.drivers
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val accessRequests: StateFlow<List<StaffAccessRequestEntity>> = repo.staffAccessRequests
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val staffPrefs = application.getSharedPreferences("dream_city_staff_session", Context.MODE_PRIVATE)
+    private val _activeStaffRequestId = MutableStateFlow(staffPrefs.getLong("active_request_id", 0L))
+    val activeStaffRequestId: StateFlow<Long> = _activeStaffRequestId.asStateFlow()
 
     val settings: StateFlow<AppSettingsEntity> = repo.settings
         .map { it ?: AppSettingsEntity() }
@@ -687,6 +695,82 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             repo.updateSettings(updated)
             _toastMessage.emit("تم حفظ الإعدادات بنجاح")
+        }
+    }
+
+    // Staff Access Approval System
+    fun submitStaffAccessRequest(name: String, role: String, phone: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val newId = repo.submitAccessRequest(name, role, phone)
+            staffPrefs.edit().putLong("active_request_id", newId).apply()
+            _activeStaffRequestId.value = newId
+            val roleAr = when (role) {
+                "cashier" -> "محاسب"
+                "driver" -> "سائق"
+                else -> "مطبخ"
+            }
+            AlertNotifier.postNotification(
+                context = appCtx,
+                notificationId = notifSeq++,
+                title = "طلب إذن دخول جديد للإدارة",
+                body = "الموظف $name يطلب صلاحية الدخول كـ ($roleAr)",
+                isMessage = false,
+                openAdminApp = true,
+                soundEnabled = settings.value.soundAlertsEnabled
+            )
+            _toastMessage.emit("تم إرسال طلب الإذن إلى الإدارة بنجاح")
+        }
+    }
+
+    fun clearActiveStaffRequest() {
+        staffPrefs.edit().remove("active_request_id").apply()
+        _activeStaffRequestId.value = 0L
+        _cashierLoggedIn.value = false
+        _loggedInDriverName.value = null
+    }
+
+    fun approveStaffAccessRequest(request: StaffAccessRequestEntity, pin: String) {
+        viewModelScope.launch {
+            val finalPin = pin.trim().ifBlank { (1000 + SecureRandom().nextInt(9000)).toString() }
+            repo.approveAccessRequest(request, finalPin)
+            AlertNotifier.postNotification(
+                context = appCtx,
+                notificationId = notifSeq++,
+                title = "تمت الموافقة على دخولك!",
+                body = "سمحت الإدارة بدخول ${request.staffName} إلى تطبيق عمليات دريم سيتي",
+                isMessage = false,
+                openStaffApp = true,
+                soundEnabled = settings.value.soundAlertsEnabled
+            )
+            _toastMessage.emit("تم اعتماد دخول ${request.staffName}")
+        }
+    }
+
+    fun updateStaffAccessStatus(request: StaffAccessRequestEntity, status: String) {
+        viewModelScope.launch {
+            repo.updateAccessStatus(request, status)
+            val msg = when (status) {
+                "rejected" -> "تم رفض الطلب"
+                "revoked" -> "تم إيقاف صلاحية ${request.staffName} فوراً"
+                "approved" -> "تمت إعادة تفعيل صلاحية ${request.staffName}"
+                else -> "تم تحديث حالة الطلب"
+            }
+            _toastMessage.emit(msg)
+        }
+    }
+
+    fun deleteStaffAccessRequest(request: StaffAccessRequestEntity) {
+        viewModelScope.launch {
+            repo.deleteAccessRequest(request)
+            _toastMessage.emit("تم حذف سجل الموظف")
+        }
+    }
+
+    fun activateApprovedSession(request: StaffAccessRequestEntity) {
+        when (request.role) {
+            "cashier", "kitchen" -> _cashierLoggedIn.value = true
+            "driver" -> _loggedInDriverName.value = request.staffName
         }
     }
 

@@ -9,6 +9,7 @@ import com.example.data.local.KitchenMessageEntity
 import com.example.data.local.MenuItemEntity
 import com.example.data.local.OrderEntity
 import com.example.data.local.OrderMessageEntity
+import com.example.data.local.StaffAccessRequestEntity
 import com.example.data.model.DailyReportSummary
 import com.example.data.model.OrderLineItem
 import com.example.data.model.OrderStage
@@ -25,6 +26,7 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
     val kitchenMessages: Flow<List<KitchenMessageEntity>> = db.kitchenMessageDao().observeAll()
     val drivers: Flow<List<DriverEntity>> = db.driverDao().observeAll()
     val settings: Flow<AppSettingsEntity?> = db.settingsDao().observeSettings()
+    val staffAccessRequests: Flow<List<StaffAccessRequestEntity>> = db.staffAccessDao().observeAll()
 
     suspend fun seedIfNeeded(context: Context) {
         db.ensureSeeded(context)
@@ -358,6 +360,56 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
     suspend fun deleteDriver(driver: DriverEntity) = db.driverDao().delete(driver)
 
     suspend fun updateSettings(settings: AppSettingsEntity) = db.settingsDao().upsert(settings)
+
+    // Staff Access Requests (Admin Approval System)
+    suspend fun submitAccessRequest(staffName: String, role: String, phone: String): Long {
+        val now = System.currentTimeMillis()
+        return db.staffAccessDao().insert(
+            StaffAccessRequestEntity(
+                staffName = staffName.trim(),
+                role = role,
+                phone = phone.trim(),
+                status = "pending",
+                assignedPin = "",
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+    }
+
+    suspend fun approveAccessRequest(request: StaffAccessRequestEntity, assignedPin: String) {
+        val cleanPin = assignedPin.trim()
+        val now = System.currentTimeMillis()
+        db.staffAccessDao().update(
+            request.copy(
+                status = "approved",
+                assignedPin = cleanPin,
+                updatedAt = now
+            )
+        )
+        // If approved as a driver, automatically register/update driver account so Cashier can assign them
+        if (request.role == "driver" && cleanPin.isNotEmpty()) {
+            db.driverDao().insert(
+                DriverEntity(
+                    name = request.staffName,
+                    pin = cleanPin,
+                    phone = request.phone
+                )
+            )
+        }
+    }
+
+    suspend fun updateAccessStatus(request: StaffAccessRequestEntity, newStatus: String) {
+        db.staffAccessDao().update(
+            request.copy(
+                status = newStatus,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun deleteAccessRequest(request: StaffAccessRequestEntity) =
+        db.staffAccessDao().delete(request)
 
     fun computeTodayReport(allOrders: List<OrderEntity>): DailyReportSummary {
         val today = FormatAndJson.todayKey()
