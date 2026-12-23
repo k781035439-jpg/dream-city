@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">دريم سيتي</string>
+    <string name="restaurant_full_name">مطاعم دريم سيتي</string>
+    <string name="restaurant_tagline">طعم أصيل .. جودة عالية</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_categories">الأقسام</string>
+    <string name="nav_smart_picker">اختار لي</string>
+    <string name="nav_cart">السلة</string>
+    <string name="nav_orders">طلباتي</string>
+    <string name="search_placeholder">ابحث عن وجبة أو قسم…</string>
+    <string name="menu_title">منيو المطعم</string>
+    <string name="popular_title">الأكثر طلباً</string>
+    <string name="offers_title">عروض وخصومات</string>
+    <string name="currency_yr">YR</string>
+    <string name="add_to_cart">أضف للسلة</string>
+    <string name="close">إغلاق</string>
+    <string name="back">رجوع</string>
+    <string name="send_order">إرسال الطلب</string>
+    <string name="staff_portal">بوابة الموظفين</string>
+    <string name="cashier_role">المحاسب</string>
+    <string name="driver_role">السائق</string>
+    <string name="kitchen_role">المطبخ</string>
+    <string name="admin_role">الإدارة</string>
+    <string name="reports_title">تقرير اليوم</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="thanks_footer">شكراً لزيارتكم مطاعم دريم سيتي</string>
+    <string name="logo_content_desc">شعار مطاعم دريم سيتي</string>
+</resources>

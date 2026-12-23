@@ -1,0 +1,6 @@
+{
+  "name": "دريم سيتي",
+  "description": "تطبيق منيو متكامل لمطاعم دريم سيتي: تصفح الأصناف والأقسام، السلة والطلب للتوصيل أو الطاولة، الكاشير الذكي، تتبع الطلبات والمحادثات، وبوابة الموظفين والمطبخ والتقارير.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

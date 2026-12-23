@@ -1,0 +1,8 @@
+php_value max_input_vars 10000
+php_value post_max_size 64M
+php_value upload_max_filesize 8M
+
+# منع الوصول المباشر إلى إعدادات مفاتيح الخادم
+<Files "supabase_config.php">
+  Require all denied
+</Files>

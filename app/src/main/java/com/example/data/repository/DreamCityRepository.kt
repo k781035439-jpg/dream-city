@@ -1,0 +1,367 @@
+package com.example.data.repository
+
+import android.content.Context
+import com.example.data.local.AppSettingsEntity
+import com.example.data.local.CartItemEntity
+import com.example.data.local.DreamCityDatabase
+import com.example.data.local.DriverEntity
+import com.example.data.local.KitchenMessageEntity
+import com.example.data.local.MenuItemEntity
+import com.example.data.local.OrderEntity
+import com.example.data.local.OrderMessageEntity
+import com.example.data.model.DailyReportSummary
+import com.example.data.model.OrderLineItem
+import com.example.data.model.OrderStage
+import com.example.util.FormatAndJson
+import kotlinx.coroutines.flow.Flow
+import java.util.UUID
+
+class DreamCityRepository(private val db: DreamCityDatabase) {
+
+    val menuItems: Flow<List<MenuItemEntity>> = db.menuDao().observeAll()
+    val cartItems: Flow<List<CartItemEntity>> = db.cartDao().observeAll()
+    val orders: Flow<List<OrderEntity>> = db.orderDao().observeAll()
+    val allOrderMessages: Flow<List<OrderMessageEntity>> = db.orderMessageDao().observeAll()
+    val kitchenMessages: Flow<List<KitchenMessageEntity>> = db.kitchenMessageDao().observeAll()
+    val drivers: Flow<List<DriverEntity>> = db.driverDao().observeAll()
+    val settings: Flow<AppSettingsEntity?> = db.settingsDao().observeSettings()
+
+    suspend fun seedIfNeeded(context: Context) {
+        db.ensureSeeded(context)
+    }
+
+    fun observeOrder(id: String): Flow<OrderEntity?> = db.orderDao().observeById(id)
+
+    fun observeOrderMessages(orderId: String): Flow<List<OrderMessageEntity>> =
+        db.orderMessageDao().observeByOrder(orderId)
+
+    fun observeKitchenMessagesForTable(tableNumber: String): Flow<List<KitchenMessageEntity>> =
+        db.kitchenMessageDao().observeByTable(tableNumber)
+
+    // Cart
+    suspend fun addToCart(menuItemId: Int, delta: Int = 1) {
+        val current = db.cartDao().getByItemId(menuItemId)?.quantity ?: 0
+        val next = current + delta
+        if (next <= 0) {
+            db.cartDao().deleteItem(menuItemId)
+        } else {
+            db.cartDao().upsert(CartItemEntity(menuItemId, next.coerceAtMost(99)))
+        }
+    }
+
+    suspend fun addBatchToCart(lines: List<Pair<Int, Int>>) {
+        lines.forEach { (id, qty) ->
+            if (qty > 0) addToCart(id, qty)
+        }
+    }
+
+    suspend fun clearCart() {
+        db.cartDao().clear()
+    }
+
+    // Menu CRUD (Admin)
+    suspend fun addMenuItem(item: MenuItemEntity) = db.menuDao().insert(item)
+    suspend fun updateMenuItem(item: MenuItemEntity) = db.menuDao().update(item)
+    suspend fun deleteMenuItem(item: MenuItemEntity) = db.menuDao().delete(item)
+
+    // Orders
+    suspend fun placeOrder(
+        type: String,
+        tableNumber: String,
+        customerName: String,
+        customerPhone: String,
+        address: String,
+        latitude: Double?,
+        longitude: Double?,
+        accuracyMeters: Int,
+        requestedDriver: String,
+        lines: List<OrderLineItem>
+    ): Pair<String, Boolean> {
+        val now = System.currentTimeMillis()
+        if (type == "table" && tableNumber.isNotBlank()) {
+            val openOrder = db.orderDao().getOpenTableOrder(tableNumber.trim())
+            if (openOrder != null) {
+                val merged = FormatAndJson.parseOrderItems(openOrder.itemsJson).toMutableList()
+                lines.forEach { newLine ->
+                    val idx = merged.indexOfFirst { it.name == newLine.name && it.price == newLine.price }
+                    if (idx >= 0) {
+                        merged[idx] = merged[idx].copy(quantity = merged[idx].quantity + newLine.quantity)
+                    } else {
+                        merged.add(newLine)
+                    }
+                }
+                val newSubtotal = merged.sumOf { it.price * it.quantity }
+                db.orderDao().update(
+                    openOrder.copy(
+                        itemsJson = FormatAndJson.serializeOrderItems(merged),
+                        subtotal = newSubtotal,
+                        status = OrderStage.NEW.key,
+                        addedMore = true,
+                        updatedAt = now
+                    )
+                )
+                db.orderMessageDao().insert(
+                    OrderMessageEntity(
+                        orderId = openOrder.id,
+                        sender = "system",
+                        channel = "cc",
+                        text = "تمت إضافة أصناف جديدة على طلب الطاولة $tableNumber",
+                        createdAt = now
+                    )
+                )
+                db.cartDao().clear()
+                return openOrder.id to true
+            }
+        }
+
+        val nextNumber = (db.orderDao().getMaxOrderNumber() ?: 1000) + 1
+        val orderId = "o_${UUID.randomUUID().toString().take(8)}"
+        val subtotal = lines.sumOf { it.price * it.quantity }
+        val order = OrderEntity(
+            id = orderId,
+            orderNumber = nextNumber,
+            type = type,
+            tableNumber = if (type == "table") tableNumber.trim() else "",
+            customerName = if (type == "delivery") customerName.trim() else "",
+            customerPhone = if (type == "delivery") customerPhone.trim() else "",
+            address = if (type == "delivery") address.trim() else "",
+            latitude = if (type == "delivery") latitude else null,
+            longitude = if (type == "delivery") longitude else null,
+            accuracyMeters = if (type == "delivery") accuracyMeters else 0,
+            itemsJson = FormatAndJson.serializeOrderItems(lines),
+            subtotal = subtotal,
+            deliveryFee = 0,
+            invoiceNumber = "",
+            status = OrderStage.NEW.key,
+            driverName = requestedDriver.trim(),
+            transferred = false,
+            driverAck = false,
+            createdAt = now,
+            updatedAt = now
+        )
+        db.orderDao().insert(order)
+        db.orderMessageDao().insert(
+            OrderMessageEntity(
+                orderId = orderId,
+                sender = "system",
+                channel = "cc",
+                text = if (type == "delivery") "تم استلام طلب التوصيل بنجاح" else "تم إرسال طلب الطاولة $tableNumber للمطبخ",
+                createdAt = now
+            )
+        )
+        db.cartDao().clear()
+        return orderId to false
+    }
+
+    suspend fun updateOrderStage(orderId: String, newStage: OrderStage) {
+        val order = db.orderDao().getById(orderId) ?: return
+        val now = System.currentTimeMillis()
+        db.orderDao().update(order.copy(status = newStage.key, updatedAt = now))
+        val autoText = when (newStage) {
+            OrderStage.NEW -> "تم إعادة الطلب للمطبخ"
+            OrderStage.RECEIVED -> "تم استلام طلبك من المحاسب"
+            OrderStage.PREPARING -> "طلبك يتجهز الآن"
+            OrderStage.READY -> "طلبك جاهز للتقديم"
+            OrderStage.OUT -> "الطلب خرج للتوصيل إليك"
+            OrderStage.CLOSED -> "تم تسليم طلبك، شكراً لكم"
+        }
+        val channel = if (newStage == OrderStage.OUT || newStage == OrderStage.CLOSED) "cd" else "cc"
+        db.orderMessageDao().insert(
+            OrderMessageEntity(
+                orderId = orderId,
+                sender = "system",
+                channel = "cc",
+                text = autoText,
+                createdAt = now
+            )
+        )
+        if (channel == "cd" && order.driverName.isNotBlank()) {
+            db.orderMessageDao().insert(
+                OrderMessageEntity(
+                    orderId = orderId,
+                    sender = "system",
+                    channel = "cd",
+                    text = autoText,
+                    createdAt = now
+                )
+            )
+        }
+    }
+
+    suspend fun transferOrderToDriver(orderId: String, driverName: String, invoice: String, fee: Int): String? {
+        val order = db.orderDao().getById(orderId) ?: return "الطلب غير موجود"
+        if (driverName.isBlank() || invoice.isBlank()) {
+            return "اختر السائق واكتب رقم الفاتورة ثم اضغط تحويل الطلب"
+        }
+        val now = System.currentTimeMillis()
+        db.orderDao().update(
+            order.copy(
+                driverName = driverName.trim(),
+                invoiceNumber = invoice.trim(),
+                deliveryFee = fee.coerceAtLeast(0),
+                transferred = true,
+                driverAck = false,
+                status = if (order.status == OrderStage.NEW.key) OrderStage.RECEIVED.key else order.status,
+                updatedAt = now
+            )
+        )
+        db.orderMessageDao().insert(
+            OrderMessageEntity(
+                orderId = orderId,
+                sender = "system",
+                channel = "cc",
+                text = "تم تحويل الطلب للسائق $driverName (فاتورة: ${invoice.trim()})",
+                createdAt = now
+            )
+        )
+        return null
+    }
+
+    suspend fun driverAckOrder(orderId: String, driverName: String) {
+        val order = db.orderDao().getById(orderId) ?: return
+        val now = System.currentTimeMillis()
+        db.orderDao().update(order.copy(driverAck = true, updatedAt = now))
+        db.orderMessageDao().insert(
+            OrderMessageEntity(
+                orderId = orderId,
+                sender = "system",
+                channel = "cd",
+                text = "استلم السائق $driverName الفاتورة",
+                createdAt = now
+            )
+        )
+    }
+
+    suspend fun driverConfirmDelivery(orderId: String, collectedAmount: Int) {
+        val order = db.orderDao().getById(orderId) ?: return
+        val now = System.currentTimeMillis()
+        val amount = collectedAmount.coerceAtLeast(0)
+        db.orderDao().update(
+            order.copy(
+                status = OrderStage.CLOSED.key,
+                driverCollected = amount,
+                updatedAt = now
+            )
+        )
+        db.orderMessageDao().insert(
+            OrderMessageEntity(
+                orderId = orderId,
+                sender = "system",
+                channel = "cd",
+                text = "تم تسجيل التسليم، والمبلغ المحصل من الزبون ${FormatAndJson.formatPriceYr(amount)}",
+                createdAt = now
+            )
+        )
+        db.orderMessageDao().insert(
+            OrderMessageEntity(
+                orderId = orderId,
+                sender = "system",
+                channel = "cc",
+                text = "تم تسليم الطلب للزبون وتحصيل ${FormatAndJson.formatPriceYr(amount)}",
+                createdAt = now
+            )
+        )
+    }
+
+    suspend fun recordCashierReceipt(orderId: String, amountNow: Int): String? {
+        val order = db.orderDao().getById(orderId) ?: return "الطلب غير موجود"
+        val remaining = (order.driverCollected - order.cashierReceived).coerceAtLeast(0)
+        if (amountNow <= 0 || amountNow > remaining) {
+            return "المبلغ يجب أن يكون أكبر من صفر ولا يتجاوز المتبقي (${FormatAndJson.formatPriceYr(remaining)})"
+        }
+        val now = System.currentTimeMillis()
+        db.orderDao().update(
+            order.copy(
+                cashierReceived = order.cashierReceived + amountNow,
+                updatedAt = now
+            )
+        )
+        db.orderMessageDao().insert(
+            OrderMessageEntity(
+                orderId = orderId,
+                sender = "system",
+                channel = "cc",
+                text = "تم تسجيل استلام المحاسب مبلغ ${FormatAndJson.formatPriceYr(amountNow)} من عهدة السائق",
+                createdAt = now
+            )
+        )
+        return null
+    }
+
+    suspend fun updateDriverLocation(orderId: String, lat: Double, lng: Double) {
+        val order = db.orderDao().getById(orderId) ?: return
+        db.orderDao().update(
+            order.copy(
+                driverLat = lat,
+                driverLng = lng,
+                driverLocUpdatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun clearClosedOrders() {
+        db.orderDao().deleteClosed()
+    }
+
+    // Order Chat
+    suspend fun sendOrderMessage(orderId: String, sender: String, channel: String, text: String) {
+        val trimmed = text.trim().take(300)
+        if (trimmed.isEmpty()) return
+        db.orderMessageDao().insert(
+            OrderMessageEntity(
+                orderId = orderId,
+                sender = sender,
+                channel = channel,
+                text = trimmed
+            )
+        )
+    }
+
+    // Table Kitchen Messages
+    suspend fun sendKitchenMessage(tableNumber: String, text: String) {
+        val t = tableNumber.trim().take(20)
+        val m = text.trim().take(300)
+        if (t.isEmpty() || m.isEmpty()) return
+        db.kitchenMessageDao().insert(KitchenMessageEntity(tableNumber = t, text = m))
+    }
+
+    suspend fun replyKitchenMessage(message: KitchenMessageEntity, replyText: String) {
+        val r = replyText.trim().take(300)
+        if (r.isEmpty()) return
+        db.kitchenMessageDao().update(
+            message.copy(reply = r, repliedAt = System.currentTimeMillis())
+        )
+    }
+
+    // Drivers & Settings
+    suspend fun addDriver(name: String, pin: String, phone: String) {
+        if (name.isBlank() || pin.isBlank()) return
+        db.driverDao().insert(DriverEntity(name = name.trim(), pin = pin.trim(), phone = phone.trim()))
+    }
+
+    suspend fun deleteDriver(driver: DriverEntity) = db.driverDao().delete(driver)
+
+    suspend fun updateSettings(settings: AppSettingsEntity) = db.settingsDao().upsert(settings)
+
+    fun computeTodayReport(allOrders: List<OrderEntity>): DailyReportSummary {
+        val today = FormatAndJson.todayKey()
+        val todaysOrders = allOrders.filter { FormatAndJson.dateKey(it.createdAt) == today }
+        val tableOrders = todaysOrders.filter { it.type == "table" }
+        val deliveryOrders = todaysOrders.filter { it.type == "delivery" }
+        val collected = todaysOrders.sumOf { it.driverCollected }
+        val received = todaysOrders.sumOf { it.cashierReceived }
+        return DailyReportSummary(
+            dateLabel = today,
+            totalOrders = todaysOrders.size,
+            totalSales = todaysOrders.sumOf { it.subtotal },
+            tableOrdersCount = tableOrders.size,
+            tableSales = tableOrders.sumOf { it.subtotal },
+            deliveryOrdersCount = deliveryOrders.size,
+            deliverySales = deliveryOrders.sumOf { it.subtotal },
+            deliveryFeesTotal = deliveryOrders.sumOf { it.deliveryFee },
+            totalDriverCollected = collected,
+            totalCashierReceived = received,
+            totalDueFromDrivers = (collected - received).coerceAtLeast(0)
+        )
+    }
+}

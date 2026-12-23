@@ -1,0 +1,28 @@
+{
+  "id": "/menu_app/",
+  "name": "مطاعم دريم سيتي",
+  "short_name": "دريم سيتي",
+  "description": "منيو مطاعم دريم سيتي والطلب بسهولة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.php",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#10070b",
+  "theme_color": "#3b0b1d",
+  "icons": [
+    {
+      "src": "app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

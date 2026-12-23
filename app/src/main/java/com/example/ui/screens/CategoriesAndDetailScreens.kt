@@ -1,0 +1,245 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.data.local.MenuItemEntity
+import com.example.data.model.DreamCityCatalog
+import com.example.ui.components.CategoryCard
+import com.example.ui.components.DishCard
+import com.example.ui.components.EmptyStateView
+import com.example.ui.components.SectionHeader
+
+@Composable
+fun CategoriesScreen(
+    categoriesWithCount: List<Pair<String, Int>>,
+    totalItemsCount: Int,
+    onOpenCategory: (String) -> Unit
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val columns = if (maxWidth >= 600.dp) 3 else 2
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item {
+                Column {
+                    SectionHeader(title = "أقسام المنيو")
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${categoriesWithCount.size} قسماً • $totalItemsCount صنفاً طازجاً",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            val rows = categoriesWithCount.chunked(columns)
+            items(rows) { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    rowItems.forEach { (catName, count) ->
+                        CategoryCard(
+                            categoryName = catName,
+                            itemCount = count,
+                            onClick = { onOpenCategory(catName) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat(columns - rowItems.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
+    }
+}
+
+@Composable
+fun CategoryDetailScreen(
+    categoryName: String,
+    items: List<MenuItemEntity>,
+    onBack: () -> Unit,
+    onDishClick: (MenuItemEntity) -> Unit,
+    onAddToCart: (MenuItemEntity) -> Unit
+) {
+    BackHandler(onBack = onBack)
+
+    val visual = remember(categoryName) { DreamCityCatalog.visualFor(categoryName) }
+    var localSearch by remember { mutableStateOf("") }
+    val filtered = remember(items, localSearch) {
+        val q = localSearch.trim()
+        if (q.isEmpty()) items
+        else items.filter { it.name.contains(q, ignoreCase = true) || it.description.contains(q, ignoreCase = true) }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val columns = if (maxWidth >= 600.dp) 3 else 2
+
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Brush.linearGradient(listOf(visual.startColor, visual.endColor)))
+                        .padding(14.dp)
+                ) {
+                    Icon(
+                        imageVector = visual.icon,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.16f),
+                        modifier = Modifier
+                            .size(96.dp)
+                            .align(Alignment.CenterEnd)
+                    )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier.testTag("category_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "رجوع",
+                                    tint = Color.White
+                                )
+                            }
+                            Surface(
+                                color = Color.Black.copy(alpha = 0.4f),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text(
+                                    text = "${items.size} صنف",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color(0xFFFFD88A),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = categoryName,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        )
+                        Text(
+                            text = visual.subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            item {
+                OutlinedTextField(
+                    value = localSearch,
+                    onValueChange = { localSearch = it },
+                    placeholder = { Text("ابحث داخل قسم $categoryName…") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (localSearch.isNotEmpty()) {
+                            IconButton(onClick = { localSearch = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "مسح")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (filtered.isEmpty()) {
+                item {
+                    EmptyStateView(
+                        icon = Icons.Rounded.SearchOff,
+                        title = "لا توجد أصناف مطابقة",
+                        subtitle = "جرّب البحث بكلمة أخرى داخل هذا القسم"
+                    )
+                }
+            } else {
+                val rows = filtered.chunked(columns)
+                items(rows) { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        rowItems.forEach { dish ->
+                            DishCard(
+                                item = dish,
+                                onClick = { onDishClick(dish) },
+                                onAddClick = { onAddToCart(dish) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(columns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

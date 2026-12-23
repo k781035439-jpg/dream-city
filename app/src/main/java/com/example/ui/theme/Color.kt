@@ -1,0 +1,42 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Night Theme (Obsidian Black & Royal Amber Gold) - Default
+val ObsidianInk = Color(0xFF08090B)
+val CharcoalSurface = Color(0xFF141517)
+val CharcoalElevated = Color(0xFF1E2023)
+val RoyalAmber = Color(0xFFFFA500)
+val WarmGold = Color(0xFFFFC04D)
+val DeepBurnishedGold = Color(0xFFD98B00)
+val ChampagneWhite = Color(0xFFFFF8ED)
+val SandMist = Color(0xFFBDB4A7)
+val AmberOutline = Color(0x52FFA500)
+val BrandEmerald = Color(0xFF163B2C)
+val BrandEmeraldLight = Color(0xFF2E6B52)
+val BrandOrange = Color(0xFFE8600F)
+val StatusSuccess = Color(0xFF4CAF50)
+val StatusDanger = Color(0xFFE53935)
+val StatusInfo = Color(0xFF2B7BD6)
+val StatusWarning = Color(0xFFF59E0B)
+
+// Day Theme (Warm Cream Parchment & Deep Emerald)
+val CreamBackground = Color(0xFFFBF3E2)
+val CreamSurface = Color(0xFFFFFAF0)
+val CreamElevated = Color(0xFFF4E8CE)
+val EmeraldPrimary = Color(0xFF163B2C)
+val BurnishedGold = Color(0xFFB37924)
+val EspressoText = Color(0xFF241B12)
+val OliveMuted = Color(0xFF635A4E)
+val CreamOutline = Color(0x59C8923F)
+
+// Party Theme (Deep Burgundy & Champagne Gold)
+val BurgundyInk = Color(0xFF140A0E)
+val BurgundySurface = Color(0xFF22121A)
+val BurgundyElevated = Color(0xFF301A25)
+val PartyGold = Color(0xFFE9C46A)
+val PartyGoldSoft = Color(0xFFFFE6A6)
+val PartyWine = Color(0xFF7A1E33)
+val PartyCream = Color(0xFFFFF1DE)
+val PartyMist = Color(0xFFCDB6A8)
+val PartyOutline = Color(0x59E9C46A)

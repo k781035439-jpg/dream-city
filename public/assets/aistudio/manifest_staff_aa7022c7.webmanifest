@@ -1,0 +1,28 @@
+{
+  "id": "/menu_app/staff.php",
+  "name": "دريم سيتي - الموظفين",
+  "short_name": "الموظفين",
+  "description": "تطبيق المحاسب والسائق والإدارة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./staff.php",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#06150F",
+  "theme_color": "#0E3B2E",
+  "icons": [
+    {
+      "src": "app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
