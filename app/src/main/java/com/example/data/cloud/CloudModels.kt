@@ -6,7 +6,7 @@ import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
-const val DEFAULT_WEB_MENU_URL = "https://k781035439-jpg.github.io/مدينة-الأحلام/"
+const val DEFAULT_WEB_MENU_URL = "https://k781035439-jpg.github.io/dream-city/"
 
 @Keep
 @IgnoreExtraProperties
