@@ -82,26 +82,55 @@ jobs:
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ] && [ ! -f app/google-services.json ]; then
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             mkdir -p app
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
+            echo "Wrote app/google-services.json from GOOGLE_SERVICES_JSON secret."
+          else
+            echo "GOOGLE_SERVICES_JSON secret is EMPTY or not set."
           fi
 
       - name: Build 3 Separate APKs (Customer, Staff, Admin)
         shell: bash
         run: |
           echo "=== Config check ==="
+          GS_OK=0
           if [ -f app/google-services.json ]; then
-            echo "google-services.json: FOUND"
+            GS_SIZE=$(wc -c < app/google-services.json)
+            echo "google-services.json: FOUND (${GS_SIZE} bytes)"
+            HAS_APP_ID=$(grep -q '"mobilesdk_app_id"' app/google-services.json && echo "YES" || echo "NO")
+            HAS_API_KEY=$(grep -q '"current_key"' app/google-services.json && echo "YES" || echo "NO")
+            HAS_PROJECT=$(grep -q '"project_id"' app/google-services.json && echo "YES" || echo "NO")
+            echo "Fields: mobilesdk_app_id=$HAS_APP_ID current_key=$HAS_API_KEY project_id=$HAS_PROJECT"
+            if [ "$HAS_APP_ID" = "YES" ] && [ "$HAS_API_KEY" = "YES" ] && [ "$HAS_PROJECT" = "YES" ]; then
+              GS_OK=1
+            fi
           else
+            GS_SIZE=0
+            HAS_APP_ID=NO
+            HAS_API_KEY=NO
+            HAS_PROJECT=NO
             echo "google-services.json: MISSING"
-            {
-              echo "## تنبيه مهم: ملف إعدادات Firebase مفقود"
-              echo "لم يتم العثور على \`app/google-services.json\`. أضف محتواه كسر في GitHub باسم **\`GOOGLE_SERVICES_JSON\`** (Settings → Secrets and variables → Actions) ثم أعد تشغيل البناء."
-            } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+          {
+            echo "## حالة ملف Firebase (google-services.json)"
+            if [ "$GS_OK" -eq 1 ]; then
+              echo "- **الحالة:** ✅ سليم وجاهز (${GS_SIZE} بايت)"
+            else
+              echo "- **الحالة:** ❌ مفقود أو غير مكتمل (${GS_SIZE} بايت)"
+              echo "- **mobilesdk_app_id:** ${HAS_APP_ID} | **current_key:** ${HAS_API_KEY} | **project_id:** ${HAS_PROJECT}"
+              echo "- **الحل:** تأكد من نسخ كل محتوى ملف \`app/google-services.json\` داخل سر \`GOOGLE_SERVICES_JSON\` في إعدادات GitHub ثم أعد تشغيل البناء."
+            fi
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
           [ -f app/src/main/res/values/firebase_applet_config.xml ] && echo "firebase_applet_config.xml: FOUND" || echo "firebase_applet_config.xml: MISSING"
+
+          if [ "$GS_OK" -ne 1 ]; then
+            echo "ERROR: google-services.json is missing or invalid; stopping build so you don't download a broken APK."
+            exit 1
+          fi
 
           set +e
           if [ -f ./gradlew ]; then
