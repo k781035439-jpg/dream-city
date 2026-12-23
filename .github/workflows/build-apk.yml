@@ -77,17 +77,19 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Restore google-services.json from GitHub Secret (if configured)
+      - name: Restore google-services.json from GitHub Secret (if valid)
         shell: bash
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+          if [ -n "$GOOGLE_SERVICES_JSON" ] && printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '"mobilesdk_app_id"' && printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '"project_id"'; then
             mkdir -p app
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            echo "Wrote app/google-services.json from GOOGLE_SERVICES_JSON secret."
+            echo "Wrote valid app/google-services.json from GOOGLE_SERVICES_JSON secret."
+          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "WARNING: GOOGLE_SERVICES_JSON secret is set but invalid ($(printf '%s' "$GOOGLE_SERVICES_JSON" | wc -c) bytes) — skipping overwrite."
           else
-            echo "GOOGLE_SERVICES_JSON secret is EMPTY or not set."
+            echo "GOOGLE_SERVICES_JSON secret is not set."
           fi
 
       - name: Build 3 Separate APKs (Customer, Staff, Admin)
