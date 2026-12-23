@@ -77,11 +77,30 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
+      - name: Restore google-services.json from GitHub Secret (if configured)
+        shell: bash
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ] && [ ! -f app/google-services.json ]; then
+            mkdir -p app
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
+          fi
+
       - name: Build 3 Separate APKs (Customer, Staff, Admin)
         shell: bash
         run: |
           echo "=== Config check ==="
-          [ -f app/google-services.json ] && echo "google-services.json: FOUND" || echo "google-services.json: MISSING"
+          if [ -f app/google-services.json ]; then
+            echo "google-services.json: FOUND"
+          else
+            echo "google-services.json: MISSING"
+            {
+              echo "## تنبيه مهم: ملف إعدادات Firebase مفقود"
+              echo "لم يتم العثور على \`app/google-services.json\`. أضف محتواه كسر في GitHub باسم **\`GOOGLE_SERVICES_JSON\`** (Settings → Secrets and variables → Actions) ثم أعد تشغيل البناء."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           [ -f app/src/main/res/values/firebase_applet_config.xml ] && echo "firebase_applet_config.xml: FOUND" || echo "firebase_applet_config.xml: MISSING"
 
           set +e
