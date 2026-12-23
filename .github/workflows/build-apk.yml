@@ -78,13 +78,33 @@ jobs:
           gradle-version: "9.3.1"
 
       - name: Build 3 Separate APKs (Customer, Staff, Admin)
+        shell: bash
         run: |
+          echo "=== Config check ==="
+          [ -f app/google-services.json ] && echo "google-services.json: FOUND" || echo "google-services.json: MISSING"
+          [ -f app/src/main/res/values/firebase_applet_config.xml ] && echo "firebase_applet_config.xml: FOUND" || echo "firebase_applet_config.xml: MISSING"
+
+          set +e
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :customer:assembleDebug :staff:assembleDebug :admin:assembleDebug --no-daemon --stacktrace
+            ./gradlew :customer:assembleDebug :staff:assembleDebug :admin:assembleDebug --no-daemon 2>&1 | tee gradle-build.log
+            STATUS=${PIPESTATUS[0]}
           else
-            gradle :customer:assembleDebug :staff:assembleDebug :admin:assembleDebug --no-daemon --stacktrace
+            gradle :customer:assembleDebug :staff:assembleDebug :admin:assembleDebug --no-daemon 2>&1 | tee gradle-build.log
+            STATUS=${PIPESTATUS[0]}
           fi
+          set -e
+
+          if [ "$STATUS" -ne 0 ]; then
+            {
+              echo "## سبب فشل البناء"
+              echo '```text'
+              grep -E -A 6 "What went wrong:|FAILURE:|e: file://" gradle-build.log | head -n 60 || tail -n 40 gradle-build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit "$STATUS"
+          fi
+
           mkdir -p out-apks/customer out-apks/staff out-apks/admin
           cp customer/build/outputs/apk/debug/customer-debug.apk out-apks/customer/DreamCity-Customer.apk
           cp staff/build/outputs/apk/debug/staff-debug.apk out-apks/staff/DreamCity-Staff.apk

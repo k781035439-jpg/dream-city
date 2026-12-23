@@ -65,13 +65,13 @@ android {
 
 run {
     val gsFile = file("${rootDir}/app/google-services.json")
-    if (gsFile.exists()) {
+    val webClientId = if (gsFile.exists()) {
         val text = gsFile.readText()
-        val m = Regex(""""client_id"\s*:\s*"([^"]+)"\s*,\s*"client_type"\s*:\s*3""").find(text)
-        if (m != null) {
-            android.defaultConfig.resValue("string", "default_web_client_id", m.groupValues[1])
-        }
+        Regex(""""client_id"\s*:\s*"([^"]+)"\s*,\s*"client_type"\s*:\s*3""").find(text)?.groupValues?.get(1).orEmpty()
+    } else {
+        ""
     }
+    android.defaultConfig.resValue("string", "default_web_client_id", webClientId)
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {

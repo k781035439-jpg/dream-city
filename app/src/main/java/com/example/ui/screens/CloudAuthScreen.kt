@@ -89,6 +89,10 @@ fun attemptSilentGoogleSignIn(
         onUnauthenticated()
         return
     }
+    if (clientId.isBlank()) {
+        onUnauthenticated()
+        return
+    }
     val googleIdOption = GetGoogleIdOption.Builder()
         .setFilterByAuthorizedAccounts(true)
         .setServerClientId(clientId)
@@ -131,6 +135,10 @@ fun launchInteractiveGoogleSignIn(
         context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
         onAuthError("إعداد Google Sign-In غير مكتمل بعد.")
+        return
+    }
+    if (clientId.isBlank()) {
+        onAuthError("ملف إعدادات Firebase غير مرفوع في نسخة البناء هذه.")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
