@@ -11,7 +11,9 @@ data class MenuItemEntity(
     val category: String,
     val description: String = "",
     val tagsCsv: String = "",
-    val isPopular: Boolean = false
+    val isPopular: Boolean = false,
+    val imageUri: String = "",
+    val isAvailable: Boolean = true
 ) {
     val tags: List<String>
         get() = tagsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
@@ -94,5 +96,10 @@ data class AppSettingsEntity(
     val cashierPin: String = "2468",
     val adminPin: String = "1234",
     val offersJson: String = "",
-    val timeOffersJson: String = ""
+    val timeOffersJson: String = "",
+    val recoveryEmail: String = "",
+    val resetCode: String = "",
+    val resetCodeExpiresAt: Long = 0L,
+    val defaultDeliveryFee: Int = 0,
+    val soundAlertsEnabled: Boolean = true
 )

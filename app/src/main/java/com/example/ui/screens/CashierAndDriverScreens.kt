@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.DeliveryDining
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Send
@@ -86,6 +87,7 @@ fun CashierDeliveryScreen(
     drivers: List<DriverEntity>,
     onBack: () -> Unit,
     onLogout: () -> Unit,
+    onTestSound: () -> Unit = {},
     onTransfer: (orderId: String, driver: String, invoice: String, fee: Int, onResult: (String?) -> Unit) -> Unit,
     onUpdateStage: (String, OrderStage) -> Unit,
     onRecordReceipt: (orderId: String, amount: Int, onResult: (String?) -> Unit) -> Unit,
@@ -123,7 +125,12 @@ fun CashierDeliveryScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع") }
                     Text("لوحة المحاسب والتوصيل", style = MaterialTheme.typography.titleLarge)
                 }
-                IconButton(onClick = onLogout) { Icon(Icons.Rounded.Logout, contentDescription = "خروج") }
+                Row {
+                    IconButton(onClick = onTestSound) {
+                        Icon(Icons.Rounded.NotificationsActive, contentDescription = "اختبار التنبيه", tint = MaterialTheme.colorScheme.primary)
+                    }
+                    IconButton(onClick = onLogout) { Icon(Icons.Rounded.Logout, contentDescription = "خروج") }
+                }
             }
         }
 
@@ -402,6 +409,7 @@ fun DriverScreen(
     allMessages: List<OrderMessageEntity>,
     onLogin: (name: String, pin: String) -> Boolean,
     onLogout: () -> Unit,
+    onTestSound: () -> Unit = {},
     onBack: () -> Unit,
     onReadLocation: () -> android.location.Location?,
     onShareDriverLocation: (orderId: String, lat: Double, lng: Double) -> Unit,
@@ -516,7 +524,12 @@ fun DriverScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع") }
                     Text("السائق: $loggedInDriver", style = MaterialTheme.typography.titleLarge)
                 }
-                IconButton(onClick = onLogout) { Icon(Icons.Rounded.Logout, contentDescription = "خروج") }
+                Row {
+                    IconButton(onClick = onTestSound) {
+                        Icon(Icons.Rounded.NotificationsActive, contentDescription = "اختبار التنبيه", tint = MaterialTheme.colorScheme.primary)
+                    }
+                    IconButton(onClick = onLogout) { Icon(Icons.Rounded.Logout, contentDescription = "خروج") }
+                }
             }
         }
         item {
@@ -684,6 +697,16 @@ private fun StaffQuickChatBox(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(listOf("تم استلام الطلب", "جاري التحضير", "أنا في الطريق", "أنا عند الباب", "شكراً لك")) { quick ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { onDraftChange(quick) },
+                        label = { Text(quick, style = MaterialTheme.typography.labelSmall) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(

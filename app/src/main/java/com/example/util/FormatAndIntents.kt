@@ -173,6 +173,15 @@ object ExternalIntents {
         launchSafe(context, Intent(Intent.ACTION_VIEW, uri), "تعذر فتح الخريطة")
     }
 
+    fun sendEmailDraft(context: Context, toEmail: String, subject: String, body: String) {
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("mailto:${Uri.encode(toEmail)}")
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        launchSafe(context, intent, "لا يوجد تطبيق بريد إلكتروني متاح")
+    }
+
     private fun launchSafe(context: Context, intent: Intent, fallbackMsg: String) {
         runCatching {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

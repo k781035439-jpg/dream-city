@@ -63,6 +63,21 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
     suspend fun addMenuItem(item: MenuItemEntity) = db.menuDao().insert(item)
     suspend fun updateMenuItem(item: MenuItemEntity) = db.menuDao().update(item)
     suspend fun deleteMenuItem(item: MenuItemEntity) = db.menuDao().delete(item)
+    suspend fun renameCategory(oldName: String, newName: String) {
+        if (oldName.isNotBlank() && newName.isNotBlank() && oldName != newName) {
+            db.menuDao().renameCategory(oldName.trim(), newName.trim())
+        }
+    }
+    suspend fun bulkAdjustPrices(percentDelta: Int) {
+        val factor = 1.0 + (percentDelta / 100.0)
+        if (factor > 0.1) {
+            db.menuDao().bulkAdjustPrices(factor)
+        }
+    }
+    suspend fun deleteOrder(orderId: String) {
+        db.orderMessageDao().deleteByOrderId(orderId)
+        db.orderDao().deleteById(orderId)
+    }
 
     // Orders
     suspend fun placeOrder(
@@ -117,6 +132,7 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
         val nextNumber = (db.orderDao().getMaxOrderNumber() ?: 1000) + 1
         val orderId = "o_${UUID.randomUUID().toString().take(8)}"
         val subtotal = lines.sumOf { it.price * it.quantity }
+        val defaultFee = if (type == "delivery") (db.settingsDao().getSettings()?.defaultDeliveryFee ?: 0) else 0
         val order = OrderEntity(
             id = orderId,
             orderNumber = nextNumber,
@@ -130,7 +146,7 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
             accuracyMeters = if (type == "delivery") accuracyMeters else 0,
             itemsJson = FormatAndJson.serializeOrderItems(lines),
             subtotal = subtotal,
-            deliveryFee = 0,
+            deliveryFee = defaultFee,
             invoiceNumber = "",
             status = OrderStage.NEW.key,
             driverName = requestedDriver.trim(),

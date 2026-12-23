@@ -1,9 +1,14 @@
 package com.example
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -19,33 +24,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.AppDestination
 import com.example.data.model.CustomerTab
-import com.example.data.model.OrderStage
-import com.example.data.model.StaffRole
 import com.example.ui.DreamCityViewModel
 import com.example.ui.components.AtmosphereBackground
 import com.example.ui.components.DishDetailDialog
 import com.example.ui.components.DreamCityBottomBar
 import com.example.ui.components.SplashScreenOverlay
 import com.example.ui.components.TableChatDialog
-import com.example.ui.screens.AdminMenuScreen
 import com.example.ui.screens.CartScreen
-import com.example.ui.screens.CashierDeliveryScreen
 import com.example.ui.screens.CategoriesScreen
 import com.example.ui.screens.CategoryDetailScreen
-import com.example.ui.screens.DriverScreen
 import com.example.ui.screens.HomeScreen
-import com.example.ui.screens.KitchenScreen
 import com.example.ui.screens.OrderTrackingScreen
 import com.example.ui.screens.OrdersListScreen
-import com.example.ui.screens.ReportsScreen
-import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SmartPickerScreen
-import com.example.ui.screens.StaffPinGate
-import com.example.ui.screens.StaffPortalScreen
 import com.example.ui.theme.DreamCityTheme
 
 class MainActivity : ComponentActivity() {
@@ -85,15 +81,22 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
     val allOrderMessages by vm.allOrderMessages.collectAsStateWithLifecycle()
     val kitchenMessages by vm.kitchenMessages.collectAsStateWithLifecycle()
     val drivers by vm.drivers.collectAsStateWithLifecycle()
-    val dailyReport by vm.dailyReport.collectAsStateWithLifecycle()
     val smartResult by vm.smartResult.collectAsStateWithLifecycle()
-
-    val cashierLoggedIn by vm.cashierLoggedIn.collectAsStateWithLifecycle()
-    val adminLoggedIn by vm.adminLoggedIn.collectAsStateWithLifecycle()
-    val loggedInDriver by vm.loggedInDriverName.collectAsStateWithLifecycle()
 
     var showTableChat by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {}
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         vm.toastMessage.collect { msg ->
@@ -137,7 +140,6 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
                                     onSearchChange = vm::updateSearchQuery,
                                     onTagSelect = vm::selectTag,
                                     onCycleTheme = vm::cycleTheme,
-                                    onOpenStaff = { vm.openStaffRole(StaffRole.PORTAL) },
                                     onOpenTableChat = { showTableChat = true },
                                     onOpenSmartPicker = { vm.selectTab(CustomerTab.SMART_PICKER) },
                                     onOpenCategory = { cat -> vm.navigateTo(AppDestination.CategoryDetail(cat)) },
@@ -212,136 +214,8 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
                         }
 
                         is AppDestination.Staff -> {
-                            when (dest.role) {
-                                StaffRole.PORTAL -> StaffPortalScreen(
-                                    openDeliveryCount = orders.count { it.type == "delivery" && it.status != OrderStage.CLOSED.key },
-                                    openKitchenCount = orders.count { it.type == "table" && it.status != OrderStage.CLOSED.key },
-                                    unansweredMsgCount = kitchenMessages.count { it.reply.isBlank() },
-                                    onSelectRole = vm::openStaffRole,
-                                    onBack = vm::popBack
-                                )
-
-                                StaffRole.CASHIER -> {
-                                    if (!cashierLoggedIn) {
-                                        StaffPinGate(
-                                            title = "دخول المحاسب والتوصيل",
-                                            hint = "أدخل كلمة مرور المحاسب (الافتراضية: 2468)",
-                                            onBack = vm::popBack,
-                                            onVerify = vm::loginCashier
-                                        )
-                                    } else {
-                                        CashierDeliveryScreen(
-                                            orders = orders,
-                                            allMessages = allOrderMessages,
-                                            drivers = drivers,
-                                            onBack = vm::popBack,
-                                            onLogout = { vm.logoutCashier(); vm.popBack() },
-                                            onTransfer = vm::transferOrderToDriver,
-                                            onUpdateStage = vm::updateOrderStage,
-                                            onRecordReceipt = vm::recordCashierReceipt,
-                                            onSendMessage = { oid, ch, txt ->
-                                                vm.sendOrderMessage(oid, "cashier", ch, txt)
-                                            }
-                                        )
-                                    }
-                                }
-
-                                StaffRole.DRIVER -> DriverScreen(
-                                    loggedInDriver = loggedInDriver,
-                                    drivers = drivers,
-                                    orders = orders,
-                                    allMessages = allOrderMessages,
-                                    onLogin = vm::loginDriver,
-                                    onLogout = vm::logoutDriver,
-                                    onBack = vm::popBack,
-                                    onReadLocation = { vm.readLastKnownLocation(context) },
-                                    onShareDriverLocation = vm::updateDriverLocation,
-                                    onAckOrder = vm::driverAckOrder,
-                                    onUpdateStage = vm::updateOrderStage,
-                                    onConfirmDelivery = vm::driverConfirmDelivery,
-                                    onSendMessage = { oid, ch, txt ->
-                                        vm.sendOrderMessage(oid, "driver", ch, txt)
-                                    }
-                                )
-
-                                StaffRole.KITCHEN -> {
-                                    if (!cashierLoggedIn && !adminLoggedIn) {
-                                        StaffPinGate(
-                                            title = "دخول شاشة المطبخ",
-                                            hint = "أدخل رمز المحاسب أو الإدارة (الافتراضي: 2468)",
-                                            onBack = vm::popBack,
-                                            onVerify = { pin -> vm.loginCashier(pin) || vm.loginAdmin(pin) }
-                                        )
-                                    } else {
-                                        KitchenScreen(
-                                            orders = orders,
-                                            kitchenMessages = kitchenMessages,
-                                            onBack = vm::popBack,
-                                            onLogout = { vm.logoutCashier(); vm.popBack() },
-                                            onUpdateStage = vm::updateOrderStage,
-                                            onClearClosed = vm::clearClosedOrders,
-                                            onReplyMessage = vm::replyKitchenMessage
-                                        )
-                                    }
-                                }
-
-                                StaffRole.ADMIN -> {
-                                    if (!adminLoggedIn) {
-                                        StaffPinGate(
-                                            title = "دخول الإدارة",
-                                            hint = "أدخل كلمة مرور الإدارة (الافتراضية: 1234)",
-                                            onBack = vm::popBack,
-                                            onVerify = vm::loginAdmin
-                                        )
-                                    } else {
-                                        AdminMenuScreen(
-                                            menuItems = menuItems,
-                                            onBack = vm::popBack,
-                                            onLogout = { vm.logoutAdmin(); vm.popBack() },
-                                            onAddItem = vm::addMenuItem,
-                                            onUpdateItem = vm::updateMenuItem,
-                                            onDeleteItem = vm::deleteMenuItem
-                                        )
-                                    }
-                                }
-
-                                StaffRole.SETTINGS -> {
-                                    if (!adminLoggedIn) {
-                                        StaffPinGate(
-                                            title = "دخول الإعدادات",
-                                            hint = "أدخل كلمة مرور الإدارة (الافتراضية: 1234)",
-                                            onBack = vm::popBack,
-                                            onVerify = vm::loginAdmin
-                                        )
-                                    } else {
-                                        SettingsScreen(
-                                            settings = settings,
-                                            drivers = drivers,
-                                            onBack = vm::popBack,
-                                            onSaveSettings = vm::saveSettings,
-                                            onAddDriver = vm::addDriver,
-                                            onDeleteDriver = vm::deleteDriver
-                                        )
-                                    }
-                                }
-
-                                StaffRole.REPORTS -> {
-                                    if (!adminLoggedIn && !cashierLoggedIn) {
-                                        StaffPinGate(
-                                            title = "دخول تقارير اليوم",
-                                            hint = "أدخل كلمة مرور الإدارة (الافتراضية: 1234)",
-                                            onBack = vm::popBack,
-                                            onVerify = { pin -> vm.loginAdmin(pin) || vm.loginCashier(pin) }
-                                        )
-                                    } else {
-                                        ReportsScreen(
-                                            report = dailyReport,
-                                            orders = orders,
-                                            onBack = vm::popBack
-                                        )
-                                    }
-                                }
-                            }
+                            // Staff UI lives in the dedicated StaffActivity launcher app.
+                            vm.popBack()
                         }
                     }
                 }
@@ -369,6 +243,7 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
                 restaurantName = settings.restaurantName,
                 tagline = settings.tagline,
                 visible = showSplash,
+                isStaffMode = false,
                 onDismiss = vm::dismissSplash
             )
         }

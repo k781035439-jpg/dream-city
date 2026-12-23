@@ -26,12 +26,15 @@ import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeliveryDining
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SoupKitchen
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -44,6 +47,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -73,6 +78,7 @@ import com.example.ui.theme.StatusDanger
 import com.example.ui.theme.StatusInfo
 import com.example.ui.theme.StatusSuccess
 import com.example.ui.theme.StatusWarning
+import com.example.util.ExternalIntents
 import com.example.util.FormatAndJson
 
 @Composable
@@ -80,10 +86,14 @@ fun StaffPortalScreen(
     openDeliveryCount: Int,
     openKitchenCount: Int,
     unansweredMsgCount: Int,
+    showBackButton: Boolean = false,
     onSelectRole: (StaffRole) -> Unit,
+    onTestSound: () -> Unit,
     onBack: () -> Unit
 ) {
-    BackHandler(onBack = onBack)
+    if (showBackButton) {
+        BackHandler(onBack = onBack)
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -93,12 +103,27 @@ fun StaffPortalScreen(
         item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("staff_back_button")) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (showBackButton) {
+                        IconButton(onClick = onBack, modifier = Modifier.testTag("staff_back_button")) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع")
+                        }
+                    }
+                    Text("إدارة دريم سيتي", style = MaterialTheme.typography.headlineSmall)
                 }
-                Text("بوابة الموظفين", style = MaterialTheme.typography.headlineSmall)
+                IconButton(
+                    onClick = onTestSound,
+                    modifier = Modifier.testTag("staff_test_sound_button")
+                ) {
+                    Icon(
+                        Icons.Rounded.NotificationsActive,
+                        contentDescription = "اختبار صوت التنبيه",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
 
@@ -109,15 +134,15 @@ fun StaffPortalScreen(
                     .fillMaxWidth()
                     .padding(vertical = 8.dp)
             ) {
-                DreamCityLogoBadge(size = 86.dp)
+                DreamCityLogoBadge(size = 90.dp)
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "تطبيق الموظفين - دريم سيتي",
+                    text = "تطبيق الإدارة والموظفين",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "اختر شاشتك وادخل برقمك السري الخاص",
+                    text = "اختر القسم الخاص بك للدخول الآمن",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -138,7 +163,7 @@ fun StaffPortalScreen(
         item {
             StaffRoleTile(
                 title = "السائق",
-                subtitle = "طلباتك، الخريطة، مشاركة موقعك، تحصيل المبالغ",
+                subtitle = "طلباتك، الخريطة، مشاركة الموقع، تحصيل المبالغ",
                 icon = Icons.Rounded.DeliveryDining,
                 accent = BrandOrange,
                 badge = null,
@@ -159,8 +184,8 @@ fun StaffPortalScreen(
         }
         item {
             StaffRoleTile(
-                title = "إدارة المنيو",
-                subtitle = "إضافة وتعديل وحذف الأصناف والأسعار والأقسام",
+                title = "مركز الإدارة الكامل",
+                subtitle = "الأصناف والصور، الأقسام، العروض، الأسعار، الطلبات",
                 icon = Icons.Rounded.AdminPanelSettings,
                 accent = StatusSuccess,
                 badge = null,
@@ -178,23 +203,13 @@ fun StaffPortalScreen(
                     modifier = Modifier.weight(1f)
                 )
                 StaffMiniTile(
-                    title = "الإعدادات",
+                    title = "الإعدادات والحساب",
                     icon = Icons.Rounded.Settings,
                     accent = MaterialTheme.colorScheme.primary,
                     onClick = { onSelectRole(StaffRole.SETTINGS) },
                     modifier = Modifier.weight(1f)
                 )
             }
-        }
-        item {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "الرموز الافتراضية: المحاسب 2468 • الإدارة 1234 • السائق 1: 1111 (يمكن تغييرها من الإعدادات)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
@@ -238,10 +253,7 @@ private fun StaffRoleTile(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (badge != null) {
-                Surface(
-                    color = StatusDanger,
-                    shape = RoundedCornerShape(16.dp)
-                ) {
+                Surface(color = StatusDanger, shape = RoundedCornerShape(16.dp)) {
                     Text(
                         text = badge,
                         style = MaterialTheme.typography.labelMedium,
@@ -285,7 +297,7 @@ private fun StaffMiniTile(
                 Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(26.dp))
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
     }
 }
@@ -293,13 +305,18 @@ private fun StaffMiniTile(
 @Composable
 fun StaffPinGate(
     title: String,
-    hint: String,
+    recoveryTarget: String = "admin", // "admin" or "cashier"
+    registeredEmail: String = "",
+    onRequestResetCode: (email: String, onResult: (code: String?, error: String?) -> Unit) -> Unit = { _, cb -> cb(null, null) },
+    onResetPinWithCode: (code: String, newPin: String, target: String, onResult: (String?) -> Unit) -> Unit = { _, _, _, cb -> cb(null) },
     onBack: () -> Unit,
     onVerify: (String) -> Boolean
 ) {
     BackHandler(onBack = onBack)
+    val context = LocalContext.current
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var showRecovery by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -313,7 +330,7 @@ fun StaffPinGate(
             }
             Text(title, style = MaterialTheme.typography.titleLarge)
         }
-        Spacer(modifier = Modifier.weight(0.35f))
+        Spacer(modifier = Modifier.weight(0.32f))
         Card(
             shape = RoundedCornerShape(24.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
@@ -325,15 +342,20 @@ fun StaffPinGate(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp))
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
                 Text(title, style = MaterialTheme.typography.headlineSmall)
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Text(
+                    text = "أدخل الرقم السري الخاص بك للمتابعة",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
                 OutlinedTextField(
                     value = pin,
                     onValueChange = { pin = FormatAndJson.normalizeDigits(it); error = null },
-                    label = { Text("كلمة المرور / الرقم السري") },
+                    label = { Text("الرقم السري") },
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -345,7 +367,7 @@ fun StaffPinGate(
                 Button(
                     onClick = {
                         if (!onVerify(pin)) {
-                            error = "كلمة المرور غير صحيحة"
+                            error = "الرقم السري غير صحيح"
                         }
                     },
                     shape = RoundedCornerShape(14.dp),
@@ -356,10 +378,168 @@ fun StaffPinGate(
                 ) {
                     Text("دخول")
                 }
+                TextButton(
+                    onClick = { showRecovery = true },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("forgot_pin_button")
+                ) {
+                    Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("نسيت الرقم السري؟ استعادة بالبريد")
+                }
             }
         }
-        Spacer(modifier = Modifier.weight(0.65f))
+        Spacer(modifier = Modifier.weight(0.68f))
     }
+
+    if (showRecovery) {
+        PinRecoveryDialog(
+            registeredEmail = registeredEmail,
+            targetRole = recoveryTarget,
+            onRequestCode = onRequestResetCode,
+            onOpenEmailDraft = { email, code ->
+                ExternalIntents.sendEmailDraft(
+                    context = context,
+                    toEmail = email,
+                    subject = "رمز استعادة دخول إدارة دريم سيتي",
+                    body = "رمز التحقق المؤقت لإعادة تعيين الرقم السري هو: $code\nصالح لمدة 10 دقائق."
+                )
+            },
+            onConfirmReset = { code, newPin, cb ->
+                onResetPinWithCode(code, newPin, recoveryTarget) { err ->
+                    cb(err)
+                    if (err == null) showRecovery = false
+                }
+            },
+            onDismiss = { showRecovery = false }
+        )
+    }
+}
+
+@Composable
+private fun PinRecoveryDialog(
+    registeredEmail: String,
+    targetRole: String,
+    onRequestCode: (email: String, onResult: (code: String?, error: String?) -> Unit) -> Unit,
+    onOpenEmailDraft: (email: String, code: String) -> Unit,
+    onConfirmReset: (code: String, newPin: String, onResult: (String?) -> Unit) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var emailInput by remember { mutableStateOf("") }
+    var generatedCode by remember { mutableStateOf<String?>(null) }
+    var codeInput by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var statusError by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(if (targetRole == "cashier") "استعادة رمز المحاسب" else "استعادة رمز الإدارة")
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (registeredEmail.isBlank()) {
+                    Text(
+                        text = "لم يتم ربط حساب بريد إلكتروني للاستعادة بعد. بعد الدخول لإعدادات الإدارة أضف بريدك الإلكتروني لتفعيل الاستعادة.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else if (generatedCode == null) {
+                    Text(
+                        text = "أدخل البريد الإلكتروني المسجل في النظام لإصدار رمز تحقق مؤقت.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = emailInput,
+                        onValueChange = { emailInput = it; statusError = null },
+                        label = { Text("البريد الإلكتروني") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            onRequestCode(emailInput) { code, err ->
+                                if (err != null) {
+                                    statusError = err
+                                } else {
+                                    generatedCode = code
+                                    statusError = null
+                                }
+                            }
+                        },
+                        enabled = emailInput.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Text("إصدار رمز التحقق")
+                    }
+                } else {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "تم إصدار رمز التحقق المؤقت بنجاح.",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "اضغط الزر بالأسفل لإرسال الرمز إلى بريدك المسجل أو حفظه في مسودة البريد.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            OutlinedButton(
+                                onClick = { onOpenEmailDraft(registeredEmail, generatedCode!!) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("إرسال الرمز لبريدي الإلكتروني")
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = codeInput,
+                        onValueChange = { codeInput = FormatAndJson.normalizeDigits(it); statusError = null },
+                        label = { Text("أدخل رمز التحقق (6 أرقام)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = newPin,
+                        onValueChange = { newPin = FormatAndJson.normalizeDigits(it); statusError = null },
+                        label = { Text("الرقم السري الجديد") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            onConfirmReset(codeInput, newPin) { err ->
+                                statusError = err
+                            }
+                        },
+                        enabled = codeInput.length >= 6 && newPin.length >= 4,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Text("تأكيد وتحديث الرمز")
+                    }
+                }
+                if (statusError != null) {
+                    Text(statusError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("إغلاق") }
+        }
+    )
 }
 
 @Composable
@@ -368,6 +548,7 @@ fun KitchenScreen(
     kitchenMessages: List<KitchenMessageEntity>,
     onBack: () -> Unit,
     onLogout: () -> Unit,
+    onTestSound: () -> Unit,
     onUpdateStage: (String, OrderStage) -> Unit,
     onClearClosed: () -> Unit,
     onReplyMessage: (KitchenMessageEntity, String) -> Unit
@@ -399,8 +580,13 @@ fun KitchenScreen(
                     }
                     Text("شاشة المطبخ", style = MaterialTheme.typography.titleLarge)
                 }
-                IconButton(onClick = onLogout) {
-                    Icon(Icons.Rounded.Logout, contentDescription = "خروج")
+                Row {
+                    IconButton(onClick = onTestSound) {
+                        Icon(Icons.Rounded.NotificationsActive, contentDescription = "اختبار التنبيه", tint = MaterialTheme.colorScheme.primary)
+                    }
+                    IconButton(onClick = onLogout) {
+                        Icon(Icons.Rounded.Logout, contentDescription = "خروج")
+                    }
                 }
             }
         }
@@ -420,7 +606,7 @@ fun KitchenScreen(
                 EmptyStateView(
                     icon = Icons.Rounded.SoupKitchen,
                     title = "لا توجد طلبات طاولات مفتوحة",
-                    subtitle = "ستظهر هنا طلبات «داخل المطعم» فور إرسالها من الزبائن"
+                    subtitle = "ستظهر هنا طلبات «داخل المطعم» فور إرسالها مع تنبيه صوتي"
                 )
             }
         } else {
@@ -476,7 +662,7 @@ fun KitchenScreen(
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-                        lines.forEach { it ->
+                        lines.forEach {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("• ${it.name} × ${it.quantity}", style = MaterialTheme.typography.bodyMedium)
                                 Text(FormatAndJson.formatPriceYr(it.price * it.quantity), style = MaterialTheme.typography.bodyMedium)
@@ -527,7 +713,6 @@ fun KitchenScreen(
             }
         }
 
-        // Table Messages
         item {
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeader(title = "رسائل الطاولات (${kitchenMessages.count { it.reply.isBlank() }} بدون رد)")

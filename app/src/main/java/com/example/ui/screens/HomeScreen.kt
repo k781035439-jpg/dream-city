@@ -105,7 +105,6 @@ fun HomeScreen(
     onSearchChange: (String) -> Unit,
     onTagSelect: (String) -> Unit,
     onCycleTheme: () -> Unit,
-    onOpenStaff: () -> Unit,
     onOpenTableChat: () -> Unit,
     onOpenSmartPicker: () -> Unit,
     onOpenCategory: (String) -> Unit,
@@ -210,16 +209,6 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Rounded.ChatBubbleOutline,
                                 contentDescription = "راسل الكاشير",
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                        IconButton(
-                            onClick = onOpenStaff,
-                            modifier = Modifier.testTag("staff_portal_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ManageAccounts,
-                                contentDescription = "بوابة الموظفين",
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
                         }

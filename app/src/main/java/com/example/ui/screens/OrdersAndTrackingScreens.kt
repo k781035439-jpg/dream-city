@@ -81,13 +81,36 @@ fun OrdersListScreen(
     onBrowseMenu: () -> Unit
 ) {
     var phoneQuery by remember { mutableStateOf("") }
+    var searchFeedback by remember { mutableStateOf<String?>(null) }
     val filtered = remember(orders, phoneQuery) {
         val clean = FormatAndJson.normalizeDigits(phoneQuery).filter(Char::isDigit)
-        if (clean.length < 4) orders
+        if (clean.isEmpty()) orders
         else orders.filter {
             it.customerPhone.filter(Char::isDigit).contains(clean.takeLast(8)) ||
                 it.tableNumber.contains(clean) ||
                 it.orderNumber.toString().contains(clean)
+        }
+    }
+
+    fun triggerTrack() {
+        val clean = FormatAndJson.normalizeDigits(phoneQuery).filter(Char::isDigit)
+        if (clean.isEmpty()) {
+            searchFeedback = "أدخل رقم الجوال أو رقم الطلب أو رقم الطاولة أولاً"
+            return
+        }
+        val matches = orders.filter {
+            it.customerPhone.filter(Char::isDigit).contains(clean.takeLast(8)) ||
+                it.tableNumber == clean ||
+                it.orderNumber.toString() == clean ||
+                it.orderNumber.toString().contains(clean)
+        }
+        when {
+            matches.isEmpty() -> searchFeedback = "لم نجد طلباً بهذا الرقم، تأكد من الرقم وحاول مرة أخرى"
+            matches.size == 1 -> {
+                searchFeedback = null
+                onOpenOrder(matches.first().id)
+            }
+            else -> searchFeedback = "تم العثور على ${matches.size} طلبات — اضغط على الطلب لمتابعته"
         }
     }
 
@@ -99,16 +122,48 @@ fun OrdersListScreen(
         item { SectionHeader(title = "طلباتي ومتابعة التوصيل") }
 
         item {
-            OutlinedTextField(
-                value = phoneQuery,
-                onValueChange = { phoneQuery = it },
-                placeholder = { Text("ابحث برقم الجوال أو رقم الطلب أو الطاولة") },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = phoneQuery,
+                        onValueChange = { phoneQuery = it; searchFeedback = null },
+                        placeholder = { Text("رقم الجوال أو الطلب أو الطاولة") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("track_number_input")
+                    )
+                    Button(
+                        onClick = { triggerTrack() },
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .heightIn(min = 54.dp)
+                            .testTag("track_order_button")
+                    ) {
+                        Text("متابعة")
+                    }
+                }
+                if (searchFeedback != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = searchFeedback!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
         }
 
         if (filtered.isEmpty()) {
@@ -601,6 +656,26 @@ private fun ChatChannelCard(
                                 )
                             }
                             Text(msg.text, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                listOf("وين وصل الطلب؟", "اتصل بي عند الوصول", "شكراً").forEach { quick ->
+                    Surface(
+                        onClick = { onDraftChange(quick) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(quick, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }

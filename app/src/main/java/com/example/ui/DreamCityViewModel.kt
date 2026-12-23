@@ -27,7 +27,9 @@ import com.example.data.model.ThemeMode
 import com.example.data.model.TimeOfferItem
 import com.example.data.repository.DreamCityRepository
 import com.example.domain.SmartCashierEngine
+import com.example.util.AlertNotifier
 import com.example.util.FormatAndJson
+import com.example.util.ImageStorage
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,6 +40,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.security.SecureRandom
 import java.util.Calendar
 
 data class CartDisplayLine(
@@ -48,6 +51,7 @@ data class CartDisplayLine(
 }
 
 class DreamCityViewModel(application: Application) : AndroidViewModel(application) {
+    private val appCtx = application.applicationContext
     private val db = DreamCityDatabase.getInstance(application)
     val repo = DreamCityRepository(db)
 
@@ -73,10 +77,10 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     private val _selectedDish = MutableStateFlow<MenuItemEntity?>(null)
     val selectedDish: StateFlow<MenuItemEntity?> = _selectedDish.asStateFlow()
 
-    private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 12)
     val toastMessage = _toastMessage.asSharedFlow()
 
-    // Staff auth state (mirrors PHP session)
+    // Staff auth state
     private val _cashierLoggedIn = MutableStateFlow(false)
     val cashierLoggedIn: StateFlow<Boolean> = _cashierLoggedIn.asStateFlow()
 
@@ -136,10 +140,14 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         .map { FormatAndJson.parseOffers(it.offersJson) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val activeTimeOffers: StateFlow<List<TimeOfferItem>> = settings
-        .map { s ->
+    val timeOffers: StateFlow<List<TimeOfferItem>> = settings
+        .map { FormatAndJson.parseTimeOffers(it.timeOffersJson) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeTimeOffers: StateFlow<List<TimeOfferItem>> = timeOffers
+        .map { list ->
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            FormatAndJson.parseTimeOffers(s.timeOffersJson).filter { hour in it.fromHour until it.toHour }
+            list.filter { hour in it.fromHour until it.toHour }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -151,13 +159,14 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
                 .map { it to (grouped[it]?.size ?: 0) }
             val extra = grouped.keys
                 .filter { it !in DreamCityCatalog.CATEGORY_ORDER }
+                .sorted()
                 .map { it to (grouped[it]?.size ?: 0) }
             ordered + extra
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val popularItems: StateFlow<List<MenuItemEntity>> = menuItems
-        .map { items -> items.filter { it.isPopular }.take(12) }
+        .map { items -> items.filter { it.isPopular && it.isAvailable }.take(12) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val filteredSearchItems: StateFlow<List<MenuItemEntity>> = combine(
@@ -182,7 +191,10 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
             DailyReportSummary(FormatAndJson.todayKey(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
         )
 
+    private var notifSeq = 2000
+
     init {
+        AlertNotifier.ensureChannels(application)
         viewModelScope.launch {
             repo.seedIfNeeded(application)
         }
@@ -227,7 +239,7 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun suggestDrinkFor(item: MenuItemEntity): MenuItemEntity? =
-        SmartCashierEngine.drinkFor(item, menuItems.value)
+        SmartCashierEngine.drinkFor(item, menuItems.value.filter { it.isAvailable })
 
     fun cycleTheme() {
         viewModelScope.launch {
@@ -237,9 +249,28 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun testAlertSound() {
+        AlertNotifier.postNotification(
+            context = appCtx,
+            notificationId = notifSeq++,
+            title = "اختبار التنبيه الصوتي",
+            body = "التنبيهات الصوتية والاهتزاز تعمل بنجاح في مطاعم دريم سيتي",
+            isMessage = false,
+            openStaffApp = true,
+            soundEnabled = true
+        )
+        viewModelScope.launch {
+            _toastMessage.emit("تم تشغيل صوت التنبيه التجريبي")
+        }
+    }
+
     // Cart
     fun addToCart(item: MenuItemEntity) {
         viewModelScope.launch {
+            if (!item.isAvailable) {
+                _toastMessage.emit("عذراً، ${item.name} غير متوفر حالياً")
+                return@launch
+            }
             repo.addToCart(item.id, 1)
             _toastMessage.emit("تمت الإضافة: ${item.name}")
         }
@@ -258,11 +289,16 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
 
     // Smart Picker
     fun runMoodSuggestion(mood: String) {
-        _smartResult.value = SmartCashierEngine.buildCombo(mood, menuItems.value)
+        _smartResult.value = SmartCashierEngine.buildCombo(mood, menuItems.value.filter { it.isAvailable })
     }
 
     fun runSmartMeal(budget: Int, peopleCount: Int, preference: String) {
-        _smartResult.value = SmartCashierEngine.buildMeal(budget, peopleCount, preference, menuItems.value)
+        _smartResult.value = SmartCashierEngine.buildMeal(
+            budget,
+            peopleCount,
+            preference,
+            menuItems.value.filter { it.isAvailable }
+        )
     }
 
     // Orders
@@ -308,24 +344,72 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
                 requestedDriver = requestedDriver,
                 lines = lines
             )
+            AlertNotifier.postNotification(
+                context = appCtx,
+                notificationId = notifSeq++,
+                title = if (type == "delivery") "طلب توصيل جديد!" else "طلب طاولة $tableNumber!",
+                body = if (type == "delivery") "من $customerName • ${FormatAndJson.formatPriceYr(lines.sumOf { it.price * it.quantity })}"
+                else if (merged) "إضافة أصناف جديدة على طاولة $tableNumber"
+                else "وصل طلب جديد إلى شاشة المطبخ",
+                isMessage = false,
+                openStaffApp = true,
+                soundEnabled = settings.value.soundAlertsEnabled
+            )
             _toastMessage.emit(if (merged) "تمت إضافة طلبك على طاولتك" else "تم إرسال طلبك بنجاح! بالعافية")
             onSuccess(orderId, merged)
         }
     }
 
     fun sendOrderMessage(orderId: String, sender: String, channel: String, text: String) {
-        viewModelScope.launch { repo.sendOrderMessage(orderId, sender, channel, text) }
+        viewModelScope.launch {
+            repo.sendOrderMessage(orderId, sender, channel, text)
+            val title = when (sender) {
+                "customer" -> "رسالة جديدة من الزبون"
+                "cashier" -> "رسالة جديدة من المحاسب"
+                "driver" -> "رسالة جديدة من السائق"
+                else -> "رسالة جديدة"
+            }
+            AlertNotifier.postNotification(
+                context = appCtx,
+                notificationId = notifSeq++,
+                title = title,
+                body = text.trim().take(120),
+                isMessage = true,
+                openStaffApp = (sender == "customer"),
+                soundEnabled = settings.value.soundAlertsEnabled
+            )
+        }
     }
 
     fun sendKitchenMessage(tableNumber: String, text: String) {
         viewModelScope.launch {
             repo.sendKitchenMessage(tableNumber, text)
+            AlertNotifier.postNotification(
+                context = appCtx,
+                notificationId = notifSeq++,
+                title = "رسالة من طاولة $tableNumber",
+                body = text.trim().take(120),
+                isMessage = true,
+                openStaffApp = true,
+                soundEnabled = settings.value.soundAlertsEnabled
+            )
             _toastMessage.emit("تم إرسال رسالتك إلى الكاشير")
         }
     }
 
     fun replyKitchenMessage(message: KitchenMessageEntity, reply: String) {
-        viewModelScope.launch { repo.replyKitchenMessage(message, reply) }
+        viewModelScope.launch {
+            repo.replyKitchenMessage(message, reply)
+            AlertNotifier.postNotification(
+                context = appCtx,
+                notificationId = notifSeq++,
+                title = "رد الكاشير - طاولة ${message.tableNumber}",
+                body = reply.trim().take(120),
+                isMessage = true,
+                openStaffApp = false,
+                soundEnabled = settings.value.soundAlertsEnabled
+            )
+        }
     }
 
     // Staff Authentication
@@ -364,15 +448,89 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         _loggedInDriverName.value = null
     }
 
+    // Recovery Email OTP flow (local/offline-safe with email draft launcher)
+    fun generatePinResetCode(emailInput: String, onResult: (code: String?, error: String?) -> Unit) {
+        val savedEmail = settings.value.recoveryEmail.trim()
+        if (savedEmail.isEmpty()) {
+            onResult(null, "لم يتم تسجيل بريد إلكتروني للاستعادة بعد. أضفه من إعدادات الإدارة.")
+            return
+        }
+        if (!savedEmail.equals(emailInput.trim(), ignoreCase = true)) {
+            onResult(null, "البريد الإلكتروني غير مطابق للبريد المسجل في النظام")
+            return
+        }
+        val code = (100000 + SecureRandom().nextInt(900000)).toString()
+        val expires = System.currentTimeMillis() + 10 * 60_000L
+        viewModelScope.launch {
+            repo.updateSettings(settings.value.copy(resetCode = code, resetCodeExpiresAt = expires))
+            onResult(code, null)
+        }
+    }
+
+    fun resetPinWithCode(
+        codeInput: String,
+        newPin: String,
+        target: String, // "admin" or "cashier"
+        onResult: (String?) -> Unit
+    ) {
+        val s = settings.value
+        val cleanCode = FormatAndJson.normalizeDigits(codeInput).trim()
+        val cleanPin = FormatAndJson.normalizeDigits(newPin).trim()
+        if (cleanPin.length < 4) {
+            onResult("يجب أن يتكون الرمز الجديد من 4 أرقام على الأقل")
+            return
+        }
+        if (s.resetCode.isEmpty() || System.currentTimeMillis() > s.resetCodeExpiresAt) {
+            onResult("انتهت صلاحية رمز التحقق، اطلب رمزاً جديداً")
+            return
+        }
+        if (cleanCode != s.resetCode) {
+            onResult("رمز التحقق غير صحيح")
+            return
+        }
+        viewModelScope.launch {
+            val updated = if (target == "cashier") {
+                s.copy(cashierPin = cleanPin, resetCode = "", resetCodeExpiresAt = 0L)
+            } else {
+                s.copy(adminPin = cleanPin, resetCode = "", resetCodeExpiresAt = 0L)
+            }
+            repo.updateSettings(updated)
+            _toastMessage.emit("تم تحديث كلمة المرور بنجاح")
+            onResult(null)
+        }
+    }
+
     // Cashier / Driver / Kitchen Actions
     fun updateOrderStage(orderId: String, stage: OrderStage) {
-        viewModelScope.launch { repo.updateOrderStage(orderId, stage) }
+        viewModelScope.launch {
+            repo.updateOrderStage(orderId, stage)
+            AlertNotifier.postNotification(
+                context = appCtx,
+                notificationId = notifSeq++,
+                title = "تحديث حالة الطلب",
+                body = "أصبحت حالة الطلب الآن: ${stage.labelAr}",
+                isMessage = false,
+                openStaffApp = false,
+                soundEnabled = settings.value.soundAlertsEnabled
+            )
+        }
     }
 
     fun transferOrderToDriver(orderId: String, driverName: String, invoice: String, fee: Int, onResult: (String?) -> Unit) {
         viewModelScope.launch {
             val err = repo.transferOrderToDriver(orderId, driverName, invoice, fee)
-            if (err == null) _toastMessage.emit("تم تحويل الطلب للسائق $driverName")
+            if (err == null) {
+                AlertNotifier.postNotification(
+                    context = appCtx,
+                    notificationId = notifSeq++,
+                    title = "طلب توصيل جديد للسائق $driverName",
+                    body = "فاتورة رقم #$invoice • رسوم التوصيل ${FormatAndJson.formatPriceYr(fee)}",
+                    isMessage = false,
+                    openStaffApp = true,
+                    soundEnabled = settings.value.soundAlertsEnabled
+                )
+                _toastMessage.emit("تم تحويل الطلب للسائق $driverName")
+            }
             onResult(err)
         }
     }
@@ -380,6 +538,15 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     fun driverAckOrder(orderId: String, driverName: String) {
         viewModelScope.launch {
             repo.driverAckOrder(orderId, driverName)
+            AlertNotifier.postNotification(
+                context = appCtx,
+                notificationId = notifSeq++,
+                title = "استلام الفاتورة",
+                body = "أكد السائق $driverName استلام الفاتورة",
+                isMessage = true,
+                openStaffApp = true,
+                soundEnabled = settings.value.soundAlertsEnabled
+            )
             _toastMessage.emit("تم تأكيد استلام الفاتورة")
         }
     }
@@ -387,6 +554,15 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     fun driverConfirmDelivery(orderId: String, collected: Int) {
         viewModelScope.launch {
             repo.driverConfirmDelivery(orderId, collected)
+            AlertNotifier.postNotification(
+                context = appCtx,
+                notificationId = notifSeq++,
+                title = "تم تسليم الطلب",
+                body = "تم تحصيل مبلغ ${FormatAndJson.formatPriceYr(collected)} من الزبون",
+                isMessage = false,
+                openStaffApp = true,
+                soundEnabled = settings.value.soundAlertsEnabled
+            )
             _toastMessage.emit("تم تسجيل التسليم والمبلغ المحصل")
         }
     }
@@ -406,6 +582,13 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun deleteOrder(orderId: String) {
+        viewModelScope.launch {
+            repo.deleteOrder(orderId)
+            _toastMessage.emit("تم حذف الطلب")
+        }
+    }
+
     fun clearClosedOrders() {
         viewModelScope.launch {
             repo.clearClosedOrders()
@@ -413,17 +596,28 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    // Admin Menu CRUD
-    fun addMenuItem(name: String, price: Int, category: String, description: String, tagsCsv: String, isPopular: Boolean) {
+    // Admin Menu CRUD + Categories + Offers + Bulk Pricing
+    fun addMenuItem(
+        name: String,
+        price: Int,
+        category: String,
+        description: String,
+        tagsCsv: String,
+        isPopular: Boolean,
+        imageUri: String = "",
+        isAvailable: Boolean = true
+    ) {
         viewModelScope.launch {
             repo.addMenuItem(
                 MenuItemEntity(
                     name = name.trim(),
                     price = price.coerceAtLeast(0),
-                    category = category.trim(),
+                    category = category.trim().ifBlank { "أخرى" },
                     description = description.trim(),
                     tagsCsv = tagsCsv.trim(),
-                    isPopular = isPopular
+                    isPopular = isPopular,
+                    imageUri = imageUri,
+                    isAvailable = isAvailable
                 )
             )
             _toastMessage.emit("تمت إضافة الصنف بنجاح")
@@ -439,8 +633,38 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun deleteMenuItem(item: MenuItemEntity) {
         viewModelScope.launch {
+            ImageStorage.deleteFileIfOwned(item.imageUri)
             repo.deleteMenuItem(item)
             _toastMessage.emit("تم حذف الصنف")
+        }
+    }
+
+    fun renameCategory(oldName: String, newName: String) {
+        viewModelScope.launch {
+            repo.renameCategory(oldName, newName)
+            _toastMessage.emit("تم تعديل اسم القسم")
+        }
+    }
+
+    fun bulkAdjustPrices(percentDelta: Int) {
+        viewModelScope.launch {
+            repo.bulkAdjustPrices(percentDelta)
+            val sign = if (percentDelta > 0) "+$percentDelta%" else "$percentDelta%"
+            _toastMessage.emit("تم تعديل أسعار المنيو بنسبة $sign")
+        }
+    }
+
+    fun saveOffers(newOffers: List<OfferItem>) {
+        viewModelScope.launch {
+            repo.updateSettings(settings.value.copy(offersJson = FormatAndJson.serializeOffers(newOffers)))
+            _toastMessage.emit("تم حفظ العروض بنجاح")
+        }
+    }
+
+    fun saveTimeOffers(newOffers: List<TimeOfferItem>) {
+        viewModelScope.launch {
+            repo.updateSettings(settings.value.copy(timeOffersJson = FormatAndJson.serializeTimeOffers(newOffers)))
+            _toastMessage.emit("تم حفظ عروض الوقت بنجاح")
         }
     }
 
@@ -466,7 +690,6 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    // Safe device last-known location helper (used only after runtime permission is granted)
     @SuppressLint("MissingPermission")
     fun readLastKnownLocation(context: Context): Location? {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null

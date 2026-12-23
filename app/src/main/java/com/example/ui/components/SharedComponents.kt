@@ -3,11 +3,17 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,6 +80,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -98,7 +107,12 @@ import com.example.ui.theme.StatusInfo
 import com.example.ui.theme.StatusSuccess
 import com.example.ui.theme.StatusWarning
 import com.example.util.FormatAndJson
+import com.example.util.ImageStorage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun AtmosphereBackground(
@@ -163,20 +177,70 @@ fun DreamCityLogoBadge(
 }
 
 @Composable
+fun DishImage(
+    imagePath: String,
+    category: String,
+    contentDescription: String,
+    iconSize: Dp = 40.dp,
+    modifier: Modifier = Modifier
+) {
+    val visual = remember(category) { DreamCityCatalog.visualFor(category) }
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = imagePath) {
+        value = if (imagePath.isNotBlank()) {
+            withContext(Dispatchers.IO) { ImageStorage.loadImageBitmap(imagePath) }
+        } else null
+    }
+    Box(
+        modifier = modifier.background(Brush.linearGradient(listOf(visual.startColor, visual.endColor))),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(
+                imageVector = visual.icon,
+                contentDescription = contentDescription,
+                tint = Color.White.copy(alpha = 0.88f),
+                modifier = Modifier.size(iconSize)
+            )
+        }
+    }
+}
+
+@Composable
 fun SplashScreenOverlay(
     restaurantName: String,
     tagline: String,
     visible: Boolean,
+    isStaffMode: Boolean = false,
     onDismiss: () -> Unit
 ) {
-    val scale = remember { Animatable(0.75f) }
+    val scale = remember { Animatable(0.55f) }
     val alpha = remember { Animatable(0f) }
+    val infinite = rememberInfiniteTransition(label = "welcome_aura")
+    val pulse by infinite.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse"
+    )
+    val orbit by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (Math.PI * 2).toFloat(),
+        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
+        label = "orbit"
+    )
 
     LaunchedEffect(visible) {
         if (visible) {
             scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
-            alpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
-            delay(1300)
+            alpha.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
+            delay(if (isStaffMode) 1500 else 4200)
             onDismiss()
         }
     }
@@ -190,24 +254,59 @@ fun SplashScreenOverlay(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF133628), Color(0xFF08090B), Color(0xFF08090B))
+                        if (isStaffMode) listOf(Color(0xFF0E2B1F), Color(0xFF091410), Color(0xFF060A08))
+                        else listOf(Color(0xFF174534), Color(0xFF0B1410), Color(0xFF08090B))
                     )
                 )
                 .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center
         ) {
+            // Pulsing golden halo rings + orbiting sparkles
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height * 0.41f)
+                val baseR = size.minDimension * 0.28f
+                drawCircle(
+                    color = Color(0xFFFFA500).copy(alpha = 0.14f),
+                    radius = baseR * pulse * 1.25f,
+                    center = center
+                )
+                drawCircle(
+                    color = Color(0xFFFFC04D).copy(alpha = 0.35f),
+                    radius = baseR * pulse,
+                    center = center,
+                    style = Stroke(width = 3f)
+                )
+                drawCircle(
+                    color = Color(0xFFFFA500).copy(alpha = 0.20f),
+                    radius = baseR * 1.48f,
+                    center = center,
+                    style = Stroke(width = 2f)
+                )
+                for (i in 0 until 8) {
+                    val angle = orbit + i * (Math.PI / 4.0).toFloat()
+                    val dist = baseR * (1.22f + (i % 2) * 0.22f)
+                    val px = center.x + cos(angle) * dist
+                    val py = center.y + sin(angle) * dist
+                    drawCircle(
+                        color = Color(0xFFFFD88A).copy(alpha = if (i % 2 == 0) 0.8f else 0.4f),
+                        radius = if (i % 2 == 0) 6f else 4f,
+                        center = Offset(px, py)
+                    )
+                }
+            }
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(24.dp)
+                modifier = Modifier.padding(28.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(188.dp)
+                        .size(196.dp)
                         .scale(scale.value)
                         .clip(CircleShape)
                         .background(Color(0xFFFFF8ED))
-                        .border(3.dp, Color(0xFFFFA500), CircleShape)
-                        .padding(16.dp),
+                        .border(4.dp, Color(0xFFFFA500), CircleShape)
+                        .padding(18.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -217,22 +316,52 @@ fun SplashScreenOverlay(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(28.dp))
                 Text(
-                    text = restaurantName,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = Color(0xFFFFC04D),
+                    text = if (isStaffMode) "بوابة إدارة $restaurantName" else "أهلاً وسهلاً بكم في",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color(0xFFFFF8ED).copy(alpha = 0.9f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.alpha(alpha.value)
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                if (!isStaffMode) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = restaurantName,
+                        style = MaterialTheme.typography.displayLarge,
+                        color = Color(0xFFFFC04D),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.alpha(alpha.value)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = tagline,
+                    text = if (isStaffMode) "لوحة المحاسب • السائق • المطبخ • الإدارة" else tagline.ifBlank { "طعم أصيل .. جودة عالية" },
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFFBDB4A7),
+                    color = Color(0xFFD5CCBE),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.alpha(alpha.value)
                 )
+                Spacer(modifier = Modifier.height(34.dp))
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFFA500),
+                        contentColor = Color(0xFF17110A)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 36.dp, vertical = 14.dp),
+                    modifier = Modifier
+                        .alpha(alpha.value)
+                        .heightIn(min = 54.dp)
+                        .testTag("welcome_enter_button")
+                ) {
+                    Text(
+                        text = if (isStaffMode) "الدخول إلى لوحة الإدارة" else "ادخل إلى المنيو",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
@@ -376,7 +505,6 @@ fun DishCard(
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val visual = remember(item.category) { DreamCityCatalog.visualFor(item.category) }
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
@@ -390,24 +518,39 @@ fun DishCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(92.dp)
-                    .background(Brush.linearGradient(listOf(visual.startColor, visual.endColor)))
-                    .padding(10.dp)
+                    .height(104.dp)
             ) {
-                Icon(
-                    imageVector = visual.icon,
+                DishImage(
+                    imagePath = item.imageUri,
+                    category = item.category,
                     contentDescription = item.name,
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .size(40.dp)
-                        .align(Alignment.Center)
+                    iconSize = 40.dp,
+                    modifier = Modifier.fillMaxSize()
                 )
-                if (item.tags.isNotEmpty()) {
+                if (!item.isAvailable) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.62f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(color = StatusDanger, shape = RoundedCornerShape(12.dp)) {
+                            Text(
+                                text = "غير متوفر",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                } else if (item.tags.isNotEmpty()) {
                     val primaryTag = item.tags.first()
                     Surface(
-                        color = if (primaryTag == "مميز") Color(0xFFFFA500) else Color.Black.copy(alpha = 0.55f),
+                        color = if (primaryTag == "مميز") Color(0xFFFFA500) else Color.Black.copy(alpha = 0.58f),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.align(Alignment.TopStart)
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
                     ) {
                         Text(
                             text = primaryTag,
@@ -443,19 +586,24 @@ fun DishCard(
                     )
                     IconButton(
                         onClick = onAddClick,
+                        enabled = item.isAvailable,
                         modifier = Modifier.testTag("add_dish_${item.id}")
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
+                                .background(
+                                    if (item.isAvailable) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = "إضافة ${item.name}",
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                tint = if (item.isAvailable) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -639,16 +787,14 @@ fun DishDetailDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(170.dp)
-                        .background(Brush.linearGradient(listOf(visual.startColor, visual.endColor)))
+                        .height(210.dp)
                 ) {
-                    Icon(
-                        imageVector = visual.icon,
+                    DishImage(
+                        imagePath = item.imageUri,
+                        category = item.category,
                         contentDescription = item.name,
-                        tint = Color.White.copy(alpha = 0.92f),
-                        modifier = Modifier
-                            .size(72.dp)
-                            .align(Alignment.Center)
+                        iconSize = 72.dp,
+                        modifier = Modifier.fillMaxSize()
                     )
                     IconButton(
                         onClick = onDismiss,
@@ -790,6 +936,7 @@ fun DishDetailDialog(
                                 onAddDish(item)
                                 onDismiss()
                             },
+                            enabled = item.isAvailable,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             modifier = Modifier
@@ -799,7 +946,7 @@ fun DishDetailDialog(
                         ) {
                             Icon(Icons.Rounded.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("أضف للسلة")
+                            Text(if (item.isAvailable) "أضف للسلة" else "غير متوفر")
                         }
                     }
                 }

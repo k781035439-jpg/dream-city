@@ -27,6 +27,12 @@ interface MenuDao {
 
     @Delete
     suspend fun delete(item: MenuItemEntity)
+
+    @Query("UPDATE menu_items SET category = :newCategory WHERE category = :oldCategory")
+    suspend fun renameCategory(oldCategory: String, newCategory: String)
+
+    @Query("UPDATE menu_items SET price = CAST(ROUND(price * :factor / 50.0) * 50 AS INTEGER)")
+    suspend fun bulkAdjustPrices(factor: Double)
 }
 
 @Dao
@@ -72,6 +78,9 @@ interface OrderDao {
 
     @Query("DELETE FROM orders WHERE status = 'closed'")
     suspend fun deleteClosed()
+
+    @Query("DELETE FROM orders WHERE id = :orderId")
+    suspend fun deleteById(orderId: String)
 }
 
 @Dao
@@ -84,6 +93,9 @@ interface OrderMessageDao {
 
     @Insert
     suspend fun insert(message: OrderMessageEntity)
+
+    @Query("DELETE FROM order_messages WHERE orderId = :orderId")
+    suspend fun deleteByOrderId(orderId: String)
 }
 
 @Dao
