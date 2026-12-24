@@ -252,6 +252,7 @@ private fun AdminSignedInContent(
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (adminLoggedIn) {

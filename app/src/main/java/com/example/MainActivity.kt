@@ -270,6 +270,7 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (destination is AppDestination.Main) {

@@ -56,7 +56,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -120,8 +122,8 @@ fun AtmosphereBackground(
     content: @Composable () -> Unit
 ) {
     val bg = MaterialTheme.colorScheme.background
-    val glowPrimary = MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)
-    val glowSecondary = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
+    val onBg = MaterialTheme.colorScheme.onBackground
+    val glowPrimary = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
 
     Box(
         modifier = modifier
@@ -132,23 +134,16 @@ fun AtmosphereBackground(
                     brush = Brush.radialGradient(
                         colors = listOf(glowPrimary, Color.Transparent),
                         center = Offset(size.width * 0.5f, 0f),
-                        radius = size.maxDimension * 0.55f
+                        radius = size.maxDimension * 0.48f
                     ),
-                    radius = size.maxDimension * 0.55f,
+                    radius = size.maxDimension * 0.48f,
                     center = Offset(size.width * 0.5f, 0f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(glowSecondary, Color.Transparent),
-                        center = Offset(size.width * 0.1f, size.height * 0.85f),
-                        radius = size.maxDimension * 0.45f
-                    ),
-                    radius = size.maxDimension * 0.45f,
-                    center = Offset(size.width * 0.1f, size.height * 0.85f)
                 )
             }
     ) {
-        content()
+        CompositionLocalProvider(LocalContentColor provides onBg) {
+            content()
+        }
     }
 }
 
@@ -176,6 +171,7 @@ fun DreamCityLogoBadge(
 }
 
 fun categoryFoodDrawableRes(category: String): Int = when {
+    category.contains("يمنية") -> R.drawable.img_yemeni_hero_feast
     category.contains("بحري") || category.contains("سمك") -> R.drawable.img_yemeni_seafood
     category.contains("مشروب") || category.contains("عصير") -> R.drawable.img_yemeni_drinks
     category.contains("حلوي") || category.contains("مثلج") -> R.drawable.img_yemeni_kunafa
@@ -336,12 +332,20 @@ fun dishFoodDrawableRes(dishName: String, category: String): Int {
             n.contains("ذبيحة") || n.contains("رأس غنم") ->
             R.drawable.img_yemeni_mandi
 
-        // Biryani, Madghout, Peshawari
-        n.contains("برياني") || n.contains("مضغوط") || n.contains("بشاور") ->
+        // Yemeni specialties: Bint Al Sahn, Mutabbaq, Aseed, Shaoubia
+        n.contains("بنت الصحن") || n.contains("شعوبية") || n.contains("مطبق حلو") ->
+            R.drawable.img_yemeni_fattah
+        n.contains("مطبق") ->
+            R.drawable.img_dish_malawah
+        n.contains("عصيد") ->
+            R.drawable.img_yemeni_stew
+
+        // Zurbian, Biryani, Madghout, Peshawari
+        n.contains("زربيان") || n.contains("برياني") || n.contains("مضغوط") || n.contains("بشاور") ->
             R.drawable.img_yemeni_biryani
 
-        // Grills, Kebab, Awsal, Shish, Rotisserie Chicken
-        n.contains("كباب") || n.contains("أوصال") || n.contains("شيش") ||
+        // Madhbi, Grills, Kebab, Awsal, Shish, Rotisserie Chicken
+        n.contains("مضبي") || n.contains("مظبي") || n.contains("كباب") || n.contains("أوصال") || n.contains("شيش") ||
             n.contains("فحم") || n.contains("شواية") || n.contains("مسحب") ||
             n.contains("مسلوق") || n.contains("فروج") || n.contains("مبشور") ||
             n.contains("مشاوي") || n.contains("مارينا") || n.contains("دفة") ||
@@ -441,8 +445,8 @@ fun SplashScreenOverlay(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        if (isStaffMode) listOf(Color(0xFF0E2B1F), Color(0xFF091410), Color(0xFF060A08))
-                        else listOf(Color(0xFF174534), Color(0xFF0B1410), Color(0xFF08090B))
+                        if (isStaffMode) listOf(Color(0xFF141923), Color(0xFF0D0F12), Color(0xFF090B0E))
+                        else listOf(Color(0xFF1C1710), Color(0xFF0D0F12), Color(0xFF090A0D))
                     )
                 )
                 .clickable(onClick = onDismiss),
@@ -453,18 +457,18 @@ fun SplashScreenOverlay(
                 val center = Offset(size.width / 2f, size.height * 0.41f)
                 val baseR = size.minDimension * 0.28f
                 drawCircle(
-                    color = Color(0xFFFFA500).copy(alpha = 0.14f),
+                    color = Color(0xFFF2A93B).copy(alpha = 0.12f),
                     radius = baseR * pulse * 1.25f,
                     center = center
                 )
                 drawCircle(
-                    color = Color(0xFFFFC04D).copy(alpha = 0.35f),
+                    color = Color(0xFFFCD34D).copy(alpha = 0.30f),
                     radius = baseR * pulse,
                     center = center,
                     style = Stroke(width = 3f)
                 )
                 drawCircle(
-                    color = Color(0xFFFFA500).copy(alpha = 0.20f),
+                    color = Color(0xFFF2A93B).copy(alpha = 0.18f),
                     radius = baseR * 1.48f,
                     center = center,
                     style = Stroke(width = 2f)
@@ -475,7 +479,7 @@ fun SplashScreenOverlay(
                     val px = center.x + cos(angle) * dist
                     val py = center.y + sin(angle) * dist
                     drawCircle(
-                        color = Color(0xFFFFD88A).copy(alpha = if (i % 2 == 0) 0.8f else 0.4f),
+                        color = Color(0xFFFCD34D).copy(alpha = if (i % 2 == 0) 0.75f else 0.35f),
                         radius = if (i % 2 == 0) 6f else 4f,
                         center = Offset(px, py)
                     )
@@ -492,7 +496,7 @@ fun SplashScreenOverlay(
                         .scale(scale.value)
                         .clip(CircleShape)
                         .background(Color(0xFF0F1D17))
-                        .border(4.dp, Color(0xFFF44C12), CircleShape),
+                        .border(3.dp, Color(0xFFF2A93B), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -506,7 +510,7 @@ fun SplashScreenOverlay(
                 Text(
                     text = if (isStaffMode) "بوابة إدارة $restaurantName" else "أهلاً وسهلاً بكم في",
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color(0xFFFFF8F0).copy(alpha = 0.92f),
+                    color = Color(0xFFF5F6F8).copy(alpha = 0.92f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.alpha(alpha.value)
                 )
@@ -515,7 +519,7 @@ fun SplashScreenOverlay(
                     Text(
                         text = restaurantName,
                         style = MaterialTheme.typography.displayLarge,
-                        color = Color(0xFFFF7844),
+                        color = Color(0xFFF2A93B),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.alpha(alpha.value)
                     )
@@ -524,7 +528,7 @@ fun SplashScreenOverlay(
                 Text(
                     text = if (isStaffMode) "لوحة المحاسب • السائق • المطبخ • الإدارة" else tagline.ifBlank { "طعم أصيل .. جودة عالية" },
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFFD5CCBE),
+                    color = Color(0xFF9CA3AF),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.alpha(alpha.value)
                 )
@@ -533,8 +537,8 @@ fun SplashScreenOverlay(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFFFA500),
-                        contentColor = Color(0xFF17110A)
+                        containerColor = Color(0xFFF2A93B),
+                        contentColor = Color(0xFF171104)
                     ),
                     contentPadding = PaddingValues(horizontal = 36.dp, vertical = 14.dp),
                     modifier = Modifier
@@ -760,8 +764,9 @@ fun DishCard(
                 } else {
                     if (item.tags.isNotEmpty()) {
                         val primaryTag = item.tags.first()
+                        val isGoldTag = primaryTag == "مميز" || primaryTag == "يمني أصيل"
                         Surface(
-                            color = if (primaryTag == "مميز") Color(0xFFFFA500) else Color.Black.copy(alpha = 0.62f),
+                            color = if (isGoldTag) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.62f),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .align(Alignment.TopStart)
@@ -771,7 +776,7 @@ fun DishCard(
                                 text = primaryTag,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (primaryTag == "مميز") Color(0xFF17110A) else Color.White,
+                                color = if (isGoldTag) MaterialTheme.colorScheme.onPrimary else Color.White,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }

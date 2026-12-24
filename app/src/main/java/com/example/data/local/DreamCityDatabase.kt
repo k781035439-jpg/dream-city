@@ -36,28 +36,44 @@ abstract class DreamCityDatabase : RoomDatabase() {
     abstract fun staffAccessDao(): StaffAccessDao
 
     suspend fun ensureSeeded(context: Context) = withContext(Dispatchers.IO) {
+        val assetItems = loadMenuFromAssets(context)
         if (menuDao().count() == 0) {
-            val items = loadMenuFromAssets(context)
-            if (items.isNotEmpty()) {
-                menuDao().insertAll(items)
+            if (assetItems.isNotEmpty()) {
+                menuDao().insertAll(assetItems)
+            }
+        } else if (assetItems.isNotEmpty()) {
+            val existingNames = menuDao().getAllNames().toHashSet()
+            val missingYemeni = assetItems.filter {
+                it.category == "أكلات يمنية أصيلة" && it.name !in existingNames
+            }
+            if (missingYemeni.isNotEmpty()) {
+                menuDao().insertAll(missingYemeni)
             }
         }
         if (driverDao().count() == 0) {
             driverDao().insert(DriverEntity(name = "السائق 1", pin = "1111", phone = ""))
         }
-        if (settingsDao().getSettings() == null) {
-            val defaultOffers = JSONArray().apply {
-                put(JSONObject().put("title", "للعائلات").put("text", "وجبات مشكلة ومشاوي تكفي 4 أشخاص"))
-                put(JSONObject().put("title", "توصيل سريع").put("text", "اطلب مباشرة مع متابعة الطلب لحظة بلحظة"))
-            }.toString()
 
-            val defaultTimeOffers = JSONArray().apply {
-                put(JSONObject().put("from", 6).put("to", 11).put("title", "فطور الصباح").put("text", "فول وفاصوليا وبيض وعصير طازج"))
-                put(JSONObject().put("from", 11).put("to", 16).put("title", "عروض الغداء").put("text", "مندي وزربيان وبرياني طازج يومياً"))
-                put(JSONObject().put("from", 16).put("to", 19).put("title", "عصرية").put("text", "قهوة مع كنافة أو تشيز كيك اليوم"))
-                put(JSONObject().put("from", 19).put("to", 24).put("title", "سهرة").put("text", "مشاوي فحم وكوكتيل دريم الطازج"))
-            }.toString()
+        val defaultOffers = JSONArray().apply {
+            put(JSONObject().put("title", "وليمة العائلة اليمنية").put("text", "مندي لحم + دجاج شواية + ملوح + سحاوق + عصير عائلي تكفي 5 أشخاص"))
+            put(JSONObject().put("title", "عرض الصحن المشكل").put("text", "نفر مندي + نفر زربيان عدني + سلطة دريم + مشروب عائلي بسعر خاص"))
+            put(JSONObject().put("title", "عرض المظبي والشواء").put("text", "حبة دجاج فحم + ملوح ساخن + ثوم + بطاطس + مشروبين باردين"))
+            put(JSONObject().put("title", "باقة الحلى والقهوة").put("text", "بنت الصحن أو عريكة ملكية + دلة شاي عدني أو قهوة قشر بالزنجبيل"))
+            put(JSONObject().put("title", "توصيل مجاني").put("text", "توصيل مجاني داخل المدينة للطلبات فوق 10,000 ريال"))
+            put(JSONObject().put("title", "عرض السفرة السريعة").put("text", "طبق شاورما عربي + برجر + بطاطس مقرمشة + عصير كوكتيل دريم"))
+            put(JSONObject().put("title", "متابعة لحظية للطلب").put("text", "اطلب مباشرة وتابع السائق على الخريطة مع تواصل فوري"))
+        }.toString()
 
+        val defaultTimeOffers = JSONArray().apply {
+            put(JSONObject().put("from", 6).put("to", 11).put("title", "فطور الصباح اليمني").put("text", "فول ومقلقل كبدة وفاصوليا ومطبق وشاي عدني طازج"))
+            put(JSONObject().put("from", 11).put("to", 16).put("title", "عروض الغداء الفاخرة").put("text", "مندي لحم وحنيذ وزربيان عدني وسلتة وفحسة ساخنة يومياً"))
+            put(JSONObject().put("from", 16).put("to", 19).put("title", "عصرية دريم").put("text", "بنت الصحن بالعسل وعريكة ملكية مع قهوة القشر اليمنية"))
+            put(JSONObject().put("from", 19).put("to", 24).put("title", "سهرة المشويات والعشاء").put("text", "مشاوي فحم ومظبي وبروست ومطبق مع عصير عرائسي"))
+            put(JSONObject().put("from", 0).put("to", 6).put("title", "طلبات آخر الليل").put("text", "شاورما وبرجر وسندوتشات ساخنة وعصائر طازجة"))
+        }.toString()
+
+        val existingSettings = settingsDao().getSettings()
+        if (existingSettings == null) {
             settingsDao().upsert(
                 AppSettingsEntity(
                     id = 1,
@@ -74,6 +90,17 @@ abstract class DreamCityDatabase : RoomDatabase() {
                     timeOffersJson = defaultTimeOffers
                 )
             )
+        } else {
+            val currentOffersCount = runCatching { JSONArray(existingSettings.offersJson).length() }.getOrDefault(0)
+            val currentTimeOffersCount = runCatching { JSONArray(existingSettings.timeOffersJson).length() }.getOrDefault(0)
+            if (currentOffersCount <= 2 || currentTimeOffersCount <= 4) {
+                settingsDao().upsert(
+                    existingSettings.copy(
+                        offersJson = if (currentOffersCount <= 2) defaultOffers else existingSettings.offersJson,
+                        timeOffersJson = if (currentTimeOffersCount <= 4) defaultTimeOffers else existingSettings.timeOffersJson
+                    )
+                )
+            }
         }
     }
 

@@ -2,44 +2,44 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Extracted directly from the official Dream City logo (logo_54569f90.png):
-// Flame Orange-Red: #F44C12 | Fresh Herb Green: #7EBB1A | Warm Cream: #FFF8F0
+// Clean, timeless luxury hospitality palette for Dream City Restaurants
+// Neutral obsidian/slate canvas lets Yemeni food photography shine naturally.
 
-// Night Theme (Deep Warm Charcoal + Logo Flame Orange #F44C12 & Herb Green #7EBB1A) - Default
-val ObsidianInk = Color(0xFF0F120D)
-val CharcoalSurface = Color(0xFF191D16)
-val CharcoalElevated = Color(0xFF23291F)
-val RoyalAmber = Color(0xFFF44C12)       // Primary brand flame orange from logo
-val WarmGold = Color(0xFFFF8659)         // Light warm flame highlight
-val DeepBurnishedGold = Color(0xFFC83809)
-val ChampagneWhite = Color(0xFFFFF8F0)   // Warm cream text matching logo background
-val SandMist = Color(0xFFC2BAAC)
-val AmberOutline = Color(0x52F44C12)
-val BrandEmerald = Color(0xFF7EBB1A)     // Secondary brand herb green from logo
-val BrandEmeraldLight = Color(0xFF9CD43A)
-val BrandOrange = Color(0xFFF44C12)
-val StatusSuccess = Color(0xFF7EBB1A)
-val StatusDanger = Color(0xFFE53935)
-val StatusInfo = Color(0xFF2B7BD6)
+// Night Theme (Obsidian Slate + Warm Saffron Gold & Crisp Emerald) - Default
+val ObsidianInk = Color(0xFF0D0F12)
+val CharcoalSurface = Color(0xFF16191F)
+val CharcoalElevated = Color(0xFF1F242D)
+val RoyalAmber = Color(0xFFF2A93B)       // Refined warm culinary saffron-gold
+val WarmGold = Color(0xFFFCD34D)         // Soft luminous gold highlight
+val DeepBurnishedGold = Color(0xFFB4781A)
+val ChampagneWhite = Color(0xFFF5F6F8)   // Crisp clean ivory-white text
+val SandMist = Color(0xFF9CA3AF)         // Balanced neutral secondary text
+val AmberOutline = Color(0x24FFFFFF)     // Subtle hairline border (no neon clutter)
+val BrandEmerald = Color(0xFF22C55E)     // Clean modern emerald green
+val BrandEmeraldLight = Color(0xFF86EFAC)
+val BrandOrange = Color(0xFFF2A93B)      // Harmonized gold accent token
+val StatusSuccess = Color(0xFF22C55E)
+val StatusDanger = Color(0xFFEF4444)
+val StatusInfo = Color(0xFF3B82F6)
 val StatusWarning = Color(0xFFF59E0B)
 
-// Day Theme (Warm Cream Porcelain #FFF8F0 + Logo Flame Orange & Herb Green)
-val CreamBackground = Color(0xFFFFF8F0)
+// Day Theme (Clean Porcelain Ivory + Rich Saffron-Copper & Forest Emerald)
+val CreamBackground = Color(0xFFF8F7F4)
 val CreamSurface = Color(0xFFFFFFFF)
-val CreamElevated = Color(0xFFF5ECE0)
-val EmeraldPrimary = Color(0xFFE0430D)   // Accessible deep flame orange on light surfaces
-val BurnishedGold = Color(0xFF5D910F)    // Accessible herb green on light surfaces
-val EspressoText = Color(0xFF211812)
-val OliveMuted = Color(0xFF665A4F)
-val CreamOutline = Color(0x59F44C12)
+val CreamElevated = Color(0xFFF1EFE9)
+val EmeraldPrimary = Color(0xFFB86B14)   // Accessible deep culinary saffron-copper
+val BurnishedGold = Color(0xFF15803D)    // Deep forest emerald accent
+val EspressoText = Color(0xFF111827)     // Crisp high-contrast charcoal
+val OliveMuted = Color(0xFF6B7280)
+val CreamOutline = Color(0x1F111827)
 
-// Party Theme (Deep Espresso Charcoal + Bright Flame Coral & Lime Herb Green)
-val BurgundyInk = Color(0xFF160E0B)
-val BurgundySurface = Color(0xFF241712)
-val BurgundyElevated = Color(0xFF33211A)
-val PartyGold = Color(0xFFFF6D3A)
-val PartyGoldSoft = Color(0xFFFFC1A6)
-val PartyWine = Color(0xFF8ACA23)
-val PartyCream = Color(0xFFFFF5EA)
-val PartyMist = Color(0xFFD2BEB1)
-val PartyOutline = Color(0x59FF6D3A)
+// Party Theme (Deep Royal Midnight Navy + Champagne Gold & Crisp Teal)
+val BurgundyInk = Color(0xFF0B1020)
+val BurgundySurface = Color(0xFF141B30)
+val BurgundyElevated = Color(0xFF1D2744)
+val PartyGold = Color(0xFFF3C969)
+val PartyGoldSoft = Color(0xFFFDE8B2)
+val PartyWine = Color(0xFF2DD4BF)
+val PartyCream = Color(0xFFF8FAFC)
+val PartyMist = Color(0xFF94A3B8)
+val PartyOutline = Color(0x26FFFFFF)

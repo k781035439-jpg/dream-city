@@ -9,21 +9,21 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0f120d;
-      --surface: #191d16;
-      --surface-2: #23291f;
-      --gold: #f44c12;
-      --orange: #f44c12;
-      --herb: #7ebb1a;
-      --text: #fff8f0;
-      --muted: #c2baac;
-      --border: rgba(244, 76, 18, 0.34);
-      --green: #7ebb1a;
+      --bg: #0d0f12;
+      --surface: #16191f;
+      --surface-2: #1f242d;
+      --gold: #f2a93b;
+      --gold-soft: #fcd34d;
+      --emerald: #22c55e;
+      --text: #f5f6f8;
+      --muted: #9ca3af;
+      --border: rgba(255, 255, 255, 0.11);
+      --border-gold: rgba(242, 169, 59, 0.35);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: 'Cairo', system-ui, sans-serif;
-      background: radial-gradient(circle at top, rgba(244, 76, 18, 0.22) 0%, #0f120d 52%);
+      background: radial-gradient(circle at top, rgba(242, 169, 59, 0.10) 0%, #0d0f12 46%);
       color: var(--text);
       min-height: 100vh;
       padding-bottom: 96px;
@@ -32,13 +32,13 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(15, 18, 13, 0.92);
-      backdrop-filter: blur(12px);
+      background: rgba(13, 15, 18, 0.90);
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
       padding: 12px 16px;
     }
     .brand {
-      max-width: 980px;
+      max-width: 1000px;
       margin: 0 auto;
       display: flex;
       align-items: center;
@@ -49,18 +49,19 @@
     .logo {
       width: 48px; height: 48px;
       border-radius: 50%;
-      border: 2px solid var(--orange);
+      border: 2px solid var(--gold);
       object-fit: cover;
       background: #0f1d17;
     }
-    h1 { font-size: 1.2rem; color: var(--orange); font-weight: 800; line-height: 1.2; }
-    .tagline { font-size: 0.78rem; color: var(--herb); font-weight: 600; }
+    h1 { font-size: 1.2rem; color: var(--gold); font-weight: 800; line-height: 1.2; }
+    .tagline { font-size: 0.78rem; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); display: inline-block; }
     .cart-pill {
-      background: linear-gradient(135deg, var(--orange), #ff7a45);
-      color: #ffffff;
+      background: var(--gold);
+      color: #171104;
       border: none;
       border-radius: 999px;
-      padding: 10px 16px;
+      padding: 10px 18px;
       font-family: inherit;
       font-weight: 800;
       font-size: 0.9rem;
@@ -70,20 +71,37 @@
       gap: 8px;
       min-height: 44px;
     }
-    .hero {
-      max-width: 980px;
-      margin: 16px auto 0;
+    .section-wrap {
+      max-width: 1000px;
+      margin: 18px auto 0;
       padding: 0 16px;
+    }
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-title::before {
+      content: "";
+      width: 4px;
+      height: 18px;
+      border-radius: 4px;
+      background: var(--gold);
+      display: inline-block;
     }
     .hero-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 10px;
     }
     .hero-card {
       position: relative;
-      height: 120px;
-      border-radius: 16px;
+      height: 126px;
+      border-radius: 18px;
       overflow: hidden;
       border: 1px solid var(--border);
       cursor: pointer;
@@ -93,14 +111,54 @@
     .hero-card span {
       position: absolute;
       inset: auto 0 0 0;
-      padding: 8px 10px;
+      padding: 10px 12px;
       font-weight: 700;
-      font-size: 0.85rem;
-      background: linear-gradient(transparent, rgba(0,0,0,0.85));
+      font-size: 0.88rem;
+      background: linear-gradient(transparent, rgba(13, 15, 18, 0.92));
     }
+    .offers-rail {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      scrollbar-width: none;
+    }
+    .offers-rail::-webkit-scrollbar { display: none; }
+    .offer-card {
+      min-width: 268px;
+      background: linear-gradient(135deg, rgba(242, 169, 59, 0.09), var(--surface));
+      border: 1px solid var(--border-gold);
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .offer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .offer-title { font-size: 0.95rem; font-weight: 800; color: var(--text); }
+    .offer-badge {
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--gold);
+      color: #171104;
+      white-space: nowrap;
+    }
+    .offer-badge.time {
+      background: rgba(34, 197, 94, 0.16);
+      color: var(--emerald);
+    }
+    .offer-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
     .controls {
-      max-width: 980px;
-      margin: 16px auto;
+      max-width: 1000px;
+      margin: 18px auto 14px;
       padding: 0 16px;
     }
     .search {
@@ -111,7 +169,7 @@
       background: var(--surface);
       color: var(--text);
       font-family: inherit;
-      font-size: 0.98rem;
+      font-size: 0.96rem;
       outline: none;
       margin-bottom: 12px;
     }
@@ -130,7 +188,7 @@
       background: var(--surface);
       color: var(--muted);
       border-radius: 999px;
-      padding: 8px 14px;
+      padding: 8px 15px;
       font-family: inherit;
       font-size: 0.85rem;
       font-weight: 700;
@@ -138,12 +196,12 @@
       min-height: 40px;
     }
     .chip.active {
-      background: var(--orange);
-      color: #fff8f0;
-      border-color: var(--orange);
+      background: var(--gold);
+      color: #171104;
+      border-color: var(--gold);
     }
     main {
-      max-width: 980px;
+      max-width: 1000px;
       margin: 0 auto;
       padding: 0 16px;
     }
@@ -162,31 +220,32 @@
     }
     .dish img {
       width: 100%;
-      height: 150px;
+      height: 156px;
       object-fit: cover;
       background: var(--surface-2);
     }
     .dish-body {
-      padding: 12px;
+      padding: 12px 14px 14px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
       flex: 1;
     }
-    .dish-cat { font-size: 0.75rem; color: var(--herb); font-weight: 700; }
-    .dish-name { font-size: 1rem; font-weight: 700; }
+    .dish-cat { font-size: 0.74rem; color: var(--emerald); font-weight: 700; }
+    .dish-name { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .dish-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.4; }
     .dish-footer {
       margin-top: auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-top: 6px;
+      padding-top: 8px;
     }
     .price { font-size: 1rem; font-weight: 800; color: var(--gold); }
     .add-btn {
       background: var(--surface-2);
       color: var(--gold);
-      border: 1px solid var(--gold);
+      border: 1px solid var(--border-gold);
       border-radius: 10px;
       padding: 7px 14px;
       font-family: inherit;
@@ -194,11 +253,11 @@
       cursor: pointer;
       min-height: 40px;
     }
-    .add-btn:hover { background: var(--orange); color: #fff8f0; }
+    .add-btn:hover { background: var(--gold); color: #171104; border-color: var(--gold); }
     .drawer-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.65);
+      background: rgba(0,0,0,0.70);
       display: none;
       z-index: 40;
       align-items: flex-end;
@@ -223,12 +282,12 @@
       justify-content: space-between;
       align-items: center;
       padding: 10px 0;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
+      border-bottom: 1px solid var(--border);
       gap: 8px;
     }
     .qty-box { display: flex; align-items: center; gap: 8px; }
     .qty-btn {
-      width: 34px; height: 34px;
+      width: 36px; height: 36px;
       border-radius: 50%;
       border: 1px solid var(--border);
       background: var(--surface-2);
@@ -239,7 +298,7 @@
     }
     .field {
       width: 100%;
-      padding: 10px 12px;
+      padding: 11px 13px;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface-2);
@@ -248,8 +307,8 @@
     }
     .wa-btn {
       width: 100%;
-      background: var(--herb);
-      color: #0f120d;
+      background: var(--emerald);
+      color: #052010;
       border: none;
       border-radius: 14px;
       padding: 14px;
@@ -278,19 +337,24 @@
         <img class="logo" src="images/logo_dream_city.png" alt="شعار مطاعم دريم سيتي" />
         <div>
           <h1>مطاعم دريم سيتي</h1>
-          <div class="tagline">طعم أصيل .. جودة عالية • منيو إلكتروني</div>
+          <div class="tagline"><span class="status-dot"></span>مفتوح الآن • أكلات يمنية أصيلة وتوصيل سريع</div>
         </div>
       </div>
       <button class="cart-pill" id="openCartBtn">السلة (<span id="cartCount">0</span>)</button>
     </div>
   </header>
 
-  <section class="hero">
+  <section class="section-wrap">
     <div class="hero-grid" id="heroCats"></div>
   </section>
 
+  <section class="section-wrap">
+    <h2 class="section-title">العروض المميزة</h2>
+    <div class="offers-rail" id="offersRail"></div>
+  </section>
+
   <section class="controls">
-    <input type="search" id="searchInput" class="search" placeholder="ابحث عن وجبة أو مشروب أو قسم..." />
+    <input type="search" id="searchInput" class="search" placeholder="ابحث عن زربيان، مندي، سلتة، بنت الصحن، عصير..." />
     <div class="chips" id="catChips"></div>
   </section>
 
@@ -319,9 +383,10 @@
 
   <script>
     const CATEGORY_IMAGES = {
-      "لحوم ودجاج ومشويات": "images/img_food_grills.jpg",
+      "أكلات يمنية أصيلة": "images/img_yemeni_hero_feast.jpg",
+      "لحوم ودجاج ومشويات": "images/img_yemeni_mandi.jpg",
       "أرز": "images/img_food_grills.jpg",
-      "أطباق عربية وشوربات": "images/img_food_grills.jpg",
+      "أطباق عربية وشوربات": "images/img_yemeni_saltah.jpg",
       "شاورما وبروست": "images/img_food_shawarma_burger.jpg",
       "بيتزا وبرجر وسندوتشات": "images/img_food_shawarma_burger.jpg",
       "مقبلات": "images/img_food_shawarma_burger.jpg",
@@ -329,15 +394,23 @@
       "بحريات": "images/img_food_seafood.jpg",
       "مشروبات": "images/img_food_drinks.jpg",
       "حلويات ومثلجات": "images/img_food_desserts.jpg",
-      "فطور وفول": "images/img_food_desserts.jpg",
-      "فتة ومخبوزات": "images/img_food_desserts.jpg",
+      "فطور وفول": "images/img_yemeni_fattah.jpg",
+      "فتة ومخبوزات": "images/img_yemeni_fattah.jpg",
     };
     const HERO_CATS = [
-      { label: "المشويات واللحوم", cat: "لحوم ودجاج ومشويات", img: "images/img_food_grills.jpg" },
+      { label: "أكلات يمنية أصيلة", cat: "أكلات يمنية أصيلة", img: "images/img_yemeni_hero_feast.jpg" },
+      { label: "المشويات والمندي", cat: "لحوم ودجاج ومشويات", img: "images/img_yemeni_mandi.jpg" },
       { label: "الشاورما والبرجر", cat: "شاورما وبروست", img: "images/img_food_shawarma_burger.jpg" },
       { label: "البحريات", cat: "بحريات", img: "images/img_food_seafood.jpg" },
-      { label: "العصائر والمشروبات", cat: "مشروبات", img: "images/img_food_drinks.jpg" },
-      { label: "الحلويات والمعصوب", cat: "حلويات ومثلجات", img: "images/img_food_desserts.jpg" },
+      { label: "الحلويات والفتة", cat: "فتة ومخبوزات", img: "images/img_yemeni_fattah.jpg" },
+    ];
+    const OFFERS = [
+      { title: "وليمة العائلة اليمنية", badge: "عرض مميز", desc: "مندي لحم + دجاج شواية + ملوح + سحاوق + عصير عائلي تكفي 5 أشخاص", cat: "أكلات يمنية أصيلة" },
+      { title: "عرض الصحن المشكل", badge: "عرض مميز", desc: "نفر مندي + نفر زربيان عدني + سلطة دريم + مشروب عائلي بسعر خاص", cat: "أكلات يمنية أصيلة" },
+      { title: "عروض الغداء الفاخرة", badge: "11:00 - 16:00", isTime: true, desc: "مندي لحم وحنيذ وزربيان عدني وسلتة وفحسة ساخنة يومياً", cat: "أكلات يمنية أصيلة" },
+      { title: "عرض المظبي والشواء", badge: "عرض مميز", desc: "حبة دجاج فحم + ملوح ساخن + ثوم + بطاطس + مشروبين باردين", cat: "لحوم ودجاج ومشويات" },
+      { title: "باقة الحلى والقهوة", badge: "عصرية", isTime: true, desc: "بنت الصحن أو عريكة ملكية + دلة شاي عدني أو قهوة قشر", cat: "أكلات يمنية أصيلة" },
+      { title: "توصيل مجاني", badge: "فوق 10,000", desc: "توصيل مجاني داخل المدينة للطلبات فوق 10,000 ريال", cat: "الكل" },
     ];
     let menu = [];
     let activeCat = "الكل";
@@ -348,7 +421,7 @@
     const whatsappNumber = (params.get("wa") || "").replace(/[^\d+]/g, "");
 
     function imgFor(cat) {
-      return CATEGORY_IMAGES[cat] || "images/img_food_grills.jpg";
+      return CATEGORY_IMAGES[cat] || "images/img_yemeni_hero_feast.jpg";
     }
     function formatYr(v) {
       return `${Number(v || 0).toLocaleString("en-US")} YR`;
@@ -367,6 +440,22 @@
       });
     }
 
+    function renderOffers() {
+      const rail = document.getElementById("offersRail");
+      rail.innerHTML = OFFERS.map(o => `
+        <div class="offer-card" data-cat="${o.cat}">
+          <div class="offer-top">
+            <span class="offer-title">${o.title}</span>
+            <span class="offer-badge ${o.isTime ? "time" : ""}">${o.badge}</span>
+          </div>
+          <div class="offer-desc">${o.desc}</div>
+        </div>
+      `).join("");
+      rail.querySelectorAll(".offer-card").forEach(el => {
+        el.onclick = () => { activeCat = el.dataset.cat; renderChips(); renderGrid(); };
+      });
+    }
+
     function renderChips() {
       const cats = ["الكل", ...new Set(menu.map(i => i.cat).filter(Boolean))];
       const el = document.getElementById("catChips");
@@ -378,15 +467,16 @@
 
     function renderGrid() {
       const q = query.trim().toLowerCase();
-      const items = menu.filter(i => (activeCat === "الكل" || i.cat === activeCat) && (!q || i.name.toLowerCase().includes(q) || (i.cat || "").toLowerCase().includes(q)));
+      const items = menu.filter(i => (activeCat === "الكل" || i.cat === activeCat) && (!q || i.name.toLowerCase().includes(q) || (i.cat || "").toLowerCase().includes(q) || (i.desc || "").toLowerCase().includes(q)));
       const grid = document.getElementById("menuGrid");
       document.getElementById("emptyState").style.display = items.length ? "none" : "block";
-      grid.innerHTML = items.map((item, idx) => `
+      grid.innerHTML = items.map(item => `
         <article class="dish">
           <img src="${imgFor(item.cat)}" alt="${item.name}" loading="lazy" />
           <div class="dish-body">
             <div class="dish-cat">${item.cat || ""}</div>
             <div class="dish-name">${item.name}</div>
+            ${item.desc ? `<div class="dish-desc">${item.desc}</div>` : ""}
             <div class="dish-footer">
               <div class="price">${formatYr(item.price)}</div>
               <button class="add-btn" data-name="${item.name}">أضف للسلة</button>
@@ -461,6 +551,7 @@
     };
 
     renderHero();
+    renderOffers();
     fetch("menu_data.json")
       .then(r => r.json())
       .then(data => { menu = data; renderChips(); renderGrid(); updateCartUI(); })

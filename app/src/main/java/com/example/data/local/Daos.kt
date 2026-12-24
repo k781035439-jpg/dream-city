@@ -16,6 +16,9 @@ interface MenuDao {
     @Query("SELECT COUNT(*) FROM menu_items")
     suspend fun count(): Int
 
+    @Query("SELECT name FROM menu_items")
+    suspend fun getAllNames(): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<MenuItemEntity>)
 

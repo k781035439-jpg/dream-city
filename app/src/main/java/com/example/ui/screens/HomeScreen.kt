@@ -198,9 +198,9 @@ fun HomeScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
-                    tonalElevation = 2.dp,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    tonalElevation = 1.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -465,7 +465,7 @@ fun HomeScreen(
                                             .padding(18.dp)
                                     ) {
                                         Surface(
-                                            color = Color(0xFFFFA500),
+                                            color = MaterialTheme.colorScheme.primary,
                                             shape = RoundedCornerShape(16.dp)
                                         ) {
                                             Row(
@@ -570,21 +570,21 @@ fun HomeScreen(
                         CompactActionPill(
                             title = "الأكثر طلباً",
                             icon = Icons.Rounded.LocalFireDepartment,
-                            accent = Color(0xFFE8600F),
+                            accent = MaterialTheme.colorScheme.primary,
                             onClick = { scope.launch { listState.animateScrollToItem(6) } },
                             modifier = Modifier.weight(1f)
                         )
                         CompactActionPill(
                             title = "اختار لي",
                             icon = Icons.Rounded.AutoAwesome,
-                            accent = Color(0xFFAB47BC),
+                            accent = MaterialTheme.colorScheme.secondary,
                             onClick = onOpenSmartPicker,
                             modifier = Modifier.weight(1f)
                         )
                         CompactActionPill(
                             title = "الأقسام",
                             icon = Icons.Rounded.GridView,
-                            accent = MaterialTheme.colorScheme.primary,
+                            accent = MaterialTheme.colorScheme.tertiary,
                             onClick = { scope.launch { listState.animateScrollToItem(8) } },
                             modifier = Modifier.weight(1f)
                         )
@@ -599,6 +599,16 @@ fun HomeScreen(
                     }
                     item {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(offers) { o ->
+                                OfferEditorialCard(
+                                    title = o.title,
+                                    text = o.text,
+                                    isTimeOffer = false,
+                                    badgeLabel = "عرض مميز",
+                                    isActive = true,
+                                    onClick = { onOpenCategory("أكلات يمنية أصيلة") }
+                                )
+                            }
                             items(allTimeOffers) { o ->
                                 val isActiveNow = activeTimeOffers.any {
                                     it.title == o.title && it.fromHour == o.fromHour && it.toHour == o.toHour
@@ -608,16 +618,8 @@ fun HomeScreen(
                                     text = o.text,
                                     isTimeOffer = true,
                                     badgeLabel = if (isActiveNow) "متاح الآن" else "${o.fromHour}:00 - ${o.toHour}:00",
-                                    isActive = isActiveNow
-                                )
-                            }
-                            items(offers) { o ->
-                                OfferEditorialCard(
-                                    title = o.title,
-                                    text = o.text,
-                                    isTimeOffer = false,
-                                    badgeLabel = "عرض دائم",
-                                    isActive = true
+                                    isActive = isActiveNow,
+                                    onClick = { onOpenCategory("أكلات يمنية أصيلة") }
                                 )
                             }
                         }
@@ -751,6 +753,7 @@ private fun CategoryStoryBubble(
     val imgRes = remember(categoryName) { categoryFoodDrawableRes(categoryName) }
     val shortLabel = remember(categoryName) {
         categoryName
+            .replace("أكلات يمنية أصيلة", "أكلات يمنية")
             .replace("لحوم ودجاج ومشويات", "مشويات ولحوم")
             .replace("أطباق عربية وشوربات", "إدامات وشوربة")
             .replace("بيتزا وبرجر وسندوتشات", "بيتزا وبرجر")
@@ -773,7 +776,7 @@ private fun CategoryStoryBubble(
                     brush = Brush.linearGradient(
                         listOf(
                             MaterialTheme.colorScheme.primary,
-                            Color(0xFFFFD88A)
+                            MaterialTheme.colorScheme.tertiary
                         )
                     ),
                     shape = CircleShape
@@ -813,8 +816,8 @@ private fun CompactActionPill(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-        tonalElevation = 2.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        tonalElevation = 1.dp,
         modifier = modifier.heightIn(min = 50.dp)
     ) {
         Row(
@@ -882,7 +885,7 @@ private fun SignatureDishSpotlightCard(
                     modifier = Modifier.fillMaxSize()
                 )
                 Surface(
-                    color = Color(0xFFFFA500),
+                    color = MaterialTheme.colorScheme.primary,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -969,27 +972,29 @@ private fun OfferEditorialCard(
     text: String,
     isTimeOffer: Boolean,
     badgeLabel: String = "",
-    isActive: Boolean = true
+    isActive: Boolean = true,
+    onClick: () -> Unit = {}
 ) {
     Card(
-        shape = RoundedCornerShape(22.dp),
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+            color = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+            else MaterialTheme.colorScheme.outlineVariant
         ),
         colors = CardDefaults.cardColors(
-            containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surface
+            containerColor = if (isActive) MaterialTheme.colorScheme.surface
+            else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
         ),
-        modifier = Modifier.width(262.dp)
+        modifier = Modifier.width(274.dp)
     ) {
         Row(
             modifier = Modifier
                 .background(
                     if (isActive) Brush.horizontalGradient(
                         listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
                             Color.Transparent
                         )
                     ) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
@@ -1001,18 +1006,21 @@ private fun OfferEditorialCard(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isActive) 0.18f else 0.1f)),
+                    .background(
+                        if (isTimeOffer) MaterialTheme.colorScheme.secondary.copy(alpha = if (isActive) 0.16f else 0.08f)
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (isTimeOffer) Icons.Rounded.Schedule else Icons.Rounded.LocalOffer,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = if (isTimeOffer && isActive) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1021,14 +1029,15 @@ private fun OfferEditorialCard(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     if (badgeLabel.isNotBlank()) {
                         Surface(
-                            color = if (isActive) MaterialTheme.colorScheme.primary
+                            color = if (isTimeOffer && isActive) MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
+                            else if (isActive) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(10.dp)
                         ) {
@@ -1036,7 +1045,8 @@ private fun OfferEditorialCard(
                                 text = badgeLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isActive) MaterialTheme.colorScheme.onPrimary
+                                color = if (isTimeOffer && isActive) MaterialTheme.colorScheme.secondary
+                                else if (isActive) MaterialTheme.colorScheme.onPrimary
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )

@@ -89,6 +89,7 @@ data class CategoryVisual(
 
 object DreamCityCatalog {
     val CATEGORY_ORDER = listOf(
+        "أكلات يمنية أصيلة",
         "مشروبات",
         "سلطات",
         "مقبلات",
@@ -105,10 +106,11 @@ object DreamCityCatalog {
         "أخرى"
     )
 
-    val AVAILABLE_TAGS = listOf("مميز", "حار", "نباتي", "عائلة", "أطفال")
+    val AVAILABLE_TAGS = listOf("مميز", "يمني أصيل", "حار", "نباتي", "عائلة", "أطفال")
 
     fun visualFor(category: String): CategoryVisual = when (category) {
-        "مشروبات" -> CategoryVisual(category, Icons.Rounded.LocalBar, Color(0xFF0E4B5A), Color(0xFF07232A), "عصائر طازجة وقهوة وشاي")
+        "أكلات يمنية أصيلة" -> CategoryVisual(category, Icons.Rounded.Restaurant, Color(0xFF7A4B16), Color(0xFF231508), "سلتة وفحسة وحنيذ وزربيان وبنت الصحن")
+        "مشروبات" -> CategoryVisual(category, Icons.Rounded.LocalBar, Color(0xFF0E4B5A), Color(0xFF07232A), "عصائر طازجة وشاي عدني وقهوة قشر")
         "سلطات" -> CategoryVisual(category, Icons.Rounded.Eco, Color(0xFF1F5D3A), Color(0xFF0C2A1A), "سلطات موسمية طازجة")
         "مقبلات" -> CategoryVisual(category, Icons.Rounded.Tapas, Color(0xFF7A4B16), Color(0xFF331D08), "حمص ومتبل وسحاوق وشفوت")
         "فتة ومخبوزات" -> CategoryVisual(category, Icons.Rounded.BakeryDining, Color(0xFF8C5319), Color(0xFF3A1E08), "فتات أصيلة وملوح طازج")

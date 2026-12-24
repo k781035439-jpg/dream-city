@@ -10,6 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -107,7 +109,7 @@ import com.example.util.ExternalIntents
 import com.example.util.FormatAndJson
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CashierDeliveryScreen(
     orders: List<OrderEntity>,
@@ -173,16 +175,41 @@ fun CashierDeliveryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع") }
-                    Text("لوحة المحاسب والتوصيل", style = MaterialTheme.typography.titleLarge)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "رجوع",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    Text(
+                        text = "لوحة المحاسب والتوصيل",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onTestSound) {
-                        Icon(Icons.Rounded.NotificationsActive, contentDescription = "اختبار التنبيه", tint = MaterialTheme.colorScheme.primary)
+                        Icon(
+                            Icons.Rounded.NotificationsActive,
+                            contentDescription = "اختبار التنبيه",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                     }
                     IconButton(onClick = { showLogoutDialog = true }) {
-                        Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "خروج")
+                        Icon(
+                            Icons.AutoMirrored.Rounded.Logout,
+                            contentDescription = "خروج",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
                     }
                 }
             }
@@ -284,7 +311,11 @@ fun CashierDeliveryScreen(
                 Card(
                     onClick = { selectedOrderId = order.id },
                     shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.2.dp, if (stage == OrderStage.NEW) stageAccent.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                    border = BorderStroke(
+                        width = if (stage == OrderStage.NEW) 1.5.dp else 1.dp,
+                        color = if (stage == OrderStage.NEW) stageAccent.copy(alpha = 0.65f)
+                        else MaterialTheme.colorScheme.outlineVariant
+                    ),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -344,10 +375,10 @@ fun CashierDeliveryScreen(
                             }
                         }
 
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             OrderMiniInfoChip(Icons.Rounded.ShoppingBag, "$itemsCount صنف", MaterialTheme.colorScheme.primary)
                             OrderMiniInfoChip(
@@ -363,7 +394,7 @@ fun CashierDeliveryScreen(
                             }
                         }
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1026,7 +1057,7 @@ fun DriverScreen(
                                 if (stage != OrderStage.OUT) {
                                     Button(
                                         onClick = { onUpdateStage(order.id, OrderStage.OUT) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = StatusWarning, contentColor = Color.Black),
+                                        colors = ButtonDefaults.buttonColors(containerColor = StatusWarning, contentColor = Color(0xFF171104)),
                                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                     ) { Text("خرجت للتوصيل") }
                                 }

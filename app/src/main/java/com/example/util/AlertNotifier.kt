@@ -164,7 +164,7 @@ object AlertNotifier {
             if (isMessage) CHANNEL_MESSAGES else CHANNEL_ORDERS
         )
             .setSmallIcon(smallIcon)
-            .setColor(0xFFF44C12.toInt())
+            .setColor(0xFFF2A93B.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
