@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "413577890331-b15ceut9rk5ar6inq4k4pjoavcrbglbv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.dreamcity.admin",
+            "certificate_hash": "d30b0a72b0be7252b1690e30e56eb1c50a913b55"
+          }
+        },
+        {
           "client_id": "413577890331-ob8mnojru47bhvc2e8eh2h0tamtclmf3.apps.googleusercontent.com",
           "client_type": 3
         }
