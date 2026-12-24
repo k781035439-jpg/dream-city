@@ -564,8 +564,21 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
 
     suspend fun syncOffersFromCloud(offersJson: String, timeOffersJson: String) {
         val current = db.settingsDao().getSettings() ?: return
-        val nextOffers = offersJson.ifBlank { current.offersJson }
-        val nextTimeOffers = timeOffersJson.ifBlank { current.timeOffersJson }
+        val cloudOffersCount = runCatching { org.json.JSONArray(offersJson).length() }.getOrDefault(0)
+        val localOffersCount = runCatching { org.json.JSONArray(current.offersJson).length() }.getOrDefault(0)
+        val cloudTimeCount = runCatching { org.json.JSONArray(timeOffersJson).length() }.getOrDefault(0)
+        val localTimeCount = runCatching { org.json.JSONArray(current.timeOffersJson).length() }.getOrDefault(0)
+
+        val nextOffers = when {
+            offersJson.isBlank() -> current.offersJson
+            cloudOffersCount <= 2 && localOffersCount > 2 -> current.offersJson
+            else -> offersJson
+        }
+        val nextTimeOffers = when {
+            timeOffersJson.isBlank() -> current.timeOffersJson
+            cloudTimeCount <= 4 && localTimeCount > 4 -> current.timeOffersJson
+            else -> timeOffersJson
+        }
         if (nextOffers != current.offersJson || nextTimeOffers != current.timeOffersJson) {
             db.settingsDao().upsert(current.copy(offersJson = nextOffers, timeOffersJson = nextTimeOffers))
         }

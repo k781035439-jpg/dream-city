@@ -177,7 +177,8 @@ fun categoryFoodDrawableRes(category: String): Int = when {
     category.contains("حلوي") || category.contains("مثلج") -> R.drawable.img_yemeni_kunafa
     category.contains("فتة") || category.contains("مخبوز") -> R.drawable.img_yemeni_fattah
     category.contains("فطور") || category.contains("فول") -> R.drawable.img_yemeni_breakfast
-    category.contains("سلط") || category.contains("مقبلات") -> R.drawable.img_yemeni_appetizers
+    category.contains("سلط") -> R.drawable.img_dish_salad
+    category.contains("مقبلات") -> R.drawable.img_yemeni_appetizers
     category.contains("أرز") || category.contains("رز") -> R.drawable.img_yemeni_biryani
     category.contains("عربية") || category.contains("شورب") -> R.drawable.img_yemeni_stew
     category.contains("شاورما") || category.contains("بروست") -> R.drawable.img_yemeni_broast
@@ -390,15 +391,6 @@ fun DishImage(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.22f))
-                        )
-                    )
-            )
         }
     }
 }
@@ -445,8 +437,8 @@ fun SplashScreenOverlay(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        if (isStaffMode) listOf(Color(0xFF141923), Color(0xFF0D0F12), Color(0xFF090B0E))
-                        else listOf(Color(0xFF1C1710), Color(0xFF0D0F12), Color(0xFF090A0D))
+                        if (isStaffMode) listOf(Color(0xFF1D1813), Color(0xFF13100D), Color(0xFF0C0A08))
+                        else listOf(Color(0xFF231B13), Color(0xFF13100D), Color(0xFF0C0A08))
                     )
                 )
                 .clickable(onClick = onDismiss),
@@ -457,18 +449,18 @@ fun SplashScreenOverlay(
                 val center = Offset(size.width / 2f, size.height * 0.41f)
                 val baseR = size.minDimension * 0.28f
                 drawCircle(
-                    color = Color(0xFFF2A93B).copy(alpha = 0.12f),
+                    color = Color(0xFFF5B041).copy(alpha = 0.12f),
                     radius = baseR * pulse * 1.25f,
                     center = center
                 )
                 drawCircle(
-                    color = Color(0xFFFCD34D).copy(alpha = 0.30f),
+                    color = Color(0xFFFDE68A).copy(alpha = 0.30f),
                     radius = baseR * pulse,
                     center = center,
                     style = Stroke(width = 3f)
                 )
                 drawCircle(
-                    color = Color(0xFFF2A93B).copy(alpha = 0.18f),
+                    color = Color(0xFFF5B041).copy(alpha = 0.18f),
                     radius = baseR * 1.48f,
                     center = center,
                     style = Stroke(width = 2f)
@@ -479,7 +471,7 @@ fun SplashScreenOverlay(
                     val px = center.x + cos(angle) * dist
                     val py = center.y + sin(angle) * dist
                     drawCircle(
-                        color = Color(0xFFFCD34D).copy(alpha = if (i % 2 == 0) 0.75f else 0.35f),
+                        color = Color(0xFFFDE68A).copy(alpha = if (i % 2 == 0) 0.78f else 0.35f),
                         radius = if (i % 2 == 0) 6f else 4f,
                         center = Offset(px, py)
                     )
@@ -496,7 +488,7 @@ fun SplashScreenOverlay(
                         .scale(scale.value)
                         .clip(CircleShape)
                         .background(Color(0xFF0F1D17))
-                        .border(3.dp, Color(0xFFF2A93B), CircleShape),
+                        .border(3.dp, Color(0xFFF5B041), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -510,7 +502,7 @@ fun SplashScreenOverlay(
                 Text(
                     text = if (isStaffMode) "بوابة إدارة $restaurantName" else "أهلاً وسهلاً بكم في",
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color(0xFFF5F6F8).copy(alpha = 0.92f),
+                    color = Color(0xFFFAF6F0).copy(alpha = 0.94f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.alpha(alpha.value)
                 )
@@ -519,7 +511,7 @@ fun SplashScreenOverlay(
                     Text(
                         text = restaurantName,
                         style = MaterialTheme.typography.displayLarge,
-                        color = Color(0xFFF2A93B),
+                        color = Color(0xFFF5B041),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.alpha(alpha.value)
                     )
@@ -528,7 +520,7 @@ fun SplashScreenOverlay(
                 Text(
                     text = if (isStaffMode) "لوحة المحاسب • السائق • المطبخ • الإدارة" else tagline.ifBlank { "طعم أصيل .. جودة عالية" },
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFF9CA3AF),
+                    color = Color(0xFFB3A798),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.alpha(alpha.value)
                 )
@@ -537,8 +529,8 @@ fun SplashScreenOverlay(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFF2A93B),
-                        contentColor = Color(0xFF171104)
+                        containerColor = Color(0xFFF5B041),
+                        contentColor = Color(0xFF1B1204)
                     ),
                     contentPadding = PaddingValues(horizontal = 36.dp, vertical = 14.dp),
                     modifier = Modifier
@@ -638,22 +630,21 @@ fun CategoryCard(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = 0.14f),
-                                Color.Black.copy(alpha = 0.42f),
-                                Color.Black.copy(alpha = 0.86f)
-                            )
+                            0.0f to Color.Transparent,
+                            0.50f to Color.Transparent,
+                            0.76f to Color(0x9913100D),
+                            1.0f to Color(0xEA13100D)
                         )
                     )
             )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(12.dp)
+                    .padding(10.dp)
             ) {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.58f),
-                    border = BorderStroke(0.5.dp, Color(0xFFFFD88A).copy(alpha = 0.5f)),
+                    color = Color(0xC713100D),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.align(Alignment.TopEnd)
                 ) {
@@ -661,25 +652,25 @@ fun CategoryCard(
                         text = "$itemCount صنف",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFFD88A),
+                        color = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
 
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                        .background(Color(0xB813100D))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.30f), CircleShape)
                         .align(Alignment.TopStart),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = visual.icon,
                         contentDescription = null,
-                        tint = Color(0xFFFFD88A),
-                        modifier = Modifier.size(18.dp)
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(17.dp)
                     )
                 }
 
@@ -732,9 +723,8 @@ fun DishCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(126.dp)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(17.dp))
+                    .height(148.dp)
+                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
             ) {
                 DishImage(
                     imagePath = item.imageUri,
@@ -1043,7 +1033,9 @@ fun DishDetailDialog(
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                                    0.0f to Color.Transparent,
+                                    0.62f to Color.Transparent,
+                                    1.0f to Color(0xB813100D)
                                 )
                             )
                     )
@@ -1058,14 +1050,14 @@ fun DishDetailDialog(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.45f)),
+                                .background(Color(0xB813100D)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = "إغلاق", tint = Color.White)
                         }
                     }
                     Surface(
-                        color = Color.Black.copy(alpha = 0.5f),
+                        color = Color(0xC713100D),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -1074,7 +1066,7 @@ fun DishDetailDialog(
                         Text(
                             text = item.category,
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFFFFD88A),
+                            color = MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }

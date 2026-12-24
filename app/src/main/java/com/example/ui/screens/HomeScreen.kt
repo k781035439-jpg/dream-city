@@ -431,29 +431,16 @@ fun HomeScreen(
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
-                                    // Editorial directional scrim for crisp white Arabic typography
+                                    // Crisp directional espresso scrim strictly behind Arabic typography
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .background(
                                                 Brush.horizontalGradient(
-                                                    colors = listOf(
-                                                        Color.Black.copy(alpha = 0.16f),
-                                                        Color.Black.copy(alpha = 0.52f),
-                                                        Color.Black.copy(alpha = 0.88f)
-                                                    )
-                                                )
-                                            )
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    colors = listOf(
-                                                        Color.Transparent,
-                                                        Color.Black.copy(alpha = 0.45f)
-                                                    )
+                                                    0.0f to Color.Transparent,
+                                                    0.42f to Color.Transparent,
+                                                    0.74f to Color(0x9913100D),
+                                                    1.0f to Color(0xE613100D)
                                                 )
                                             )
                                     )
@@ -874,7 +861,7 @@ private fun SignatureDishSpotlightCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(110.dp)
+                    .size(126.dp)
                     .clip(RoundedCornerShape(18.dp))
             ) {
                 DishImage(
@@ -975,6 +962,19 @@ private fun OfferEditorialCard(
     isActive: Boolean = true,
     onClick: () -> Unit = {}
 ) {
+    val thumbRes = remember(title, isTimeOffer) {
+        when {
+            title.contains("فطور") -> R.drawable.img_yemeni_breakfast
+            title.contains("غداء") || title.contains("مندي") || title.contains("وليمة") -> R.drawable.img_yemeni_hero_feast
+            title.contains("مشكل") || title.contains("زربيان") -> R.drawable.img_yemeni_biryani
+            title.contains("مظبي") || title.contains("مشويات") || title.contains("سهرة") -> R.drawable.img_yemeni_grills
+            title.contains("حلى") || title.contains("عصرية") || title.contains("قهوة") -> R.drawable.img_yemeni_fattah
+            title.contains("سريع") || title.contains("الليل") -> R.drawable.img_yemeni_broast
+            title.contains("توصيل") || title.contains("متابعة") -> R.drawable.img_yemeni_mandi
+            isTimeOffer -> R.drawable.img_yemeni_saltah
+            else -> R.drawable.img_yemeni_hero_feast
+        }
+    }
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -984,41 +984,24 @@ private fun OfferEditorialCard(
             else MaterialTheme.colorScheme.outlineVariant
         ),
         colors = CardDefaults.cardColors(
-            containerColor = if (isActive) MaterialTheme.colorScheme.surface
-            else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+            containerColor = MaterialTheme.colorScheme.surface
         ),
-        modifier = Modifier.width(274.dp)
+        modifier = Modifier.width(292.dp)
     ) {
         Row(
             modifier = Modifier
-                .background(
-                    if (isActive) Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                            Color.Transparent
-                        )
-                    ) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
-                )
-                .padding(14.dp),
+                .fillMaxWidth()
+                .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
+            Image(
+                painter = painterResource(id = thumbRes),
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(64.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        if (isTimeOffer) MaterialTheme.colorScheme.secondary.copy(alpha = if (isActive) 0.16f else 0.08f)
-                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isTimeOffer) Icons.Rounded.Schedule else Icons.Rounded.LocalOffer,
-                    contentDescription = null,
-                    tint = if (isTimeOffer && isActive) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.weight(1f)) {
                 Row(

@@ -144,11 +144,10 @@ fun CategoryDetailScreen(
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Black.copy(alpha = 0.28f),
-                                        Color.Black.copy(alpha = 0.45f),
-                                        Color.Black.copy(alpha = 0.88f)
-                                    )
+                                    0.0f to Color.Transparent,
+                                    0.46f to Color.Transparent,
+                                    0.76f to Color(0xA613100D),
+                                    1.0f to Color(0xEE13100D)
                                 )
                             )
                     )
@@ -171,7 +170,7 @@ fun CategoryDetailScreen(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(androidx.compose.foundation.shape.CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.48f)),
+                                        .background(Color(0xC213100D)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -183,14 +182,14 @@ fun CategoryDetailScreen(
                                 }
                             }
                             Surface(
-                                color = Color.Black.copy(alpha = 0.56f),
+                                color = Color(0xCC13100D),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
                                 Text(
                                     text = "${items.size} صنف",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFFFD88A),
+                                    color = MaterialTheme.colorScheme.tertiary,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                                 )
                             }
@@ -205,7 +204,7 @@ fun CategoryDetailScreen(
                             Text(
                                 text = visual.subtitle,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color(0xFFFFDF9B)
+                                color = MaterialTheme.colorScheme.tertiary
                             )
                         }
                     }
