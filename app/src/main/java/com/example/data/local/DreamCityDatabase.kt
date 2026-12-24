@@ -53,6 +53,7 @@ abstract class DreamCityDatabase : RoomDatabase() {
 
             val defaultTimeOffers = JSONArray().apply {
                 put(JSONObject().put("from", 6).put("to", 11).put("title", "فطور الصباح").put("text", "فول وفاصوليا وبيض وعصير طازج"))
+                put(JSONObject().put("from", 11).put("to", 16).put("title", "عروض الغداء").put("text", "مندي وزربيان وبرياني طازج يومياً"))
                 put(JSONObject().put("from", 16).put("to", 19).put("title", "عصرية").put("text", "قهوة مع كنافة أو تشيز كيك اليوم"))
                 put(JSONObject().put("from", 19).put("to", 24).put("title", "سهرة").put("text", "مشاوي فحم وكوكتيل دريم الطازج"))
             }.toString()

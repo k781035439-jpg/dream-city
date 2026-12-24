@@ -290,4 +290,51 @@ test("Menu and config: signed-in read, admin-only write, future timestamp denied
       updatedAt: new Date(Date.now() + 60000),
     })
   );
+
+  // Config accepts offersJson and timeOffersJson
+  await assertSucceeds(
+    adminDb.collection("restaurantConfig").doc("main").set({
+      restaurantName: "مطاعم دريم سيتي",
+      deliveryEnabled: true,
+      customerAppEnabled: true,
+      staffAppEnabled: true,
+      offersJson: "[]",
+      timeOffersJson: "[]",
+      updatedAt: pastDate(),
+    })
+  );
+  await assertSucceeds(custDb.collection("restaurantConfig").doc("main").get());
+});
+
+test("Drivers directory: signed-in read, customer write denied, admin write allowed", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const custDb = testEnv.authenticatedContext(CUSTOMER_UID).firestore();
+  const adminDb = adminContext().firestore();
+
+  await assertFails(unauth.collection("drivers").get());
+  await assertFails(
+    custDb.collection("drivers").doc("drv_1").set({
+      name: "سائق مزيف",
+      phone: "777000000",
+      active: true,
+      updatedAt: pastDate(),
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("drivers").doc("drv_1").set({
+      name: "علي محمد",
+      phone: "777123456",
+      active: true,
+      updatedAt: pastDate(),
+    })
+  );
+  await assertSucceeds(custDb.collection("drivers").get());
+  await assertFails(
+    adminDb.collection("drivers").doc("drv_2").set({
+      name: "ممنوع",
+      pin: "1234",
+      active: true,
+      updatedAt: pastDate(),
+    })
+  );
 });

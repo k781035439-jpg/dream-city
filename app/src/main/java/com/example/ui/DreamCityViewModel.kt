@@ -7,6 +7,7 @@ import android.location.Location
 import android.location.LocationManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.cloud.CloudDriver
 import com.example.data.cloud.CloudOrder
 import com.example.data.local.AppSettingsEntity
 import com.example.data.local.DreamCityDatabase
@@ -86,7 +87,8 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     private val _cashierLoggedIn = MutableStateFlow(false)
     val cashierLoggedIn: StateFlow<Boolean> = _cashierLoggedIn.asStateFlow()
 
-    private val _adminLoggedIn = MutableStateFlow(false)
+    private val authPrefs = application.getSharedPreferences("dream_city_auth_session", Context.MODE_PRIVATE)
+    private val _adminLoggedIn = MutableStateFlow(authPrefs.getBoolean("admin_pin_unlocked", false))
     val adminLoggedIn: StateFlow<Boolean> = _adminLoggedIn.asStateFlow()
 
     private val _loggedInDriverName = MutableStateFlow<String?>(null)
@@ -353,17 +355,6 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
                 requestedDriver = requestedDriver,
                 lines = lines
             )
-            AlertNotifier.postNotification(
-                context = appCtx,
-                notificationId = notifSeq++,
-                title = if (type == "delivery") "طلب توصيل جديد!" else "طلب طاولة $tableNumber!",
-                body = if (type == "delivery") "من $customerName • ${FormatAndJson.formatPriceYr(lines.sumOf { it.price * it.quantity })}"
-                else if (merged) "إضافة أصناف جديدة على طاولة $tableNumber"
-                else "وصل طلب جديد إلى شاشة المطبخ",
-                isMessage = false,
-                openStaffApp = true,
-                soundEnabled = settings.value.soundAlertsEnabled
-            )
             _toastMessage.emit(if (merged) "تمت إضافة طلبك على طاولتك" else "تم إرسال طلبك بنجاح! بالعافية")
             onSuccess(orderId, merged)
         }
@@ -372,36 +363,13 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     fun sendOrderMessage(orderId: String, sender: String, channel: String, text: String) {
         viewModelScope.launch {
             repo.sendOrderMessage(orderId, sender, channel, text)
-            val title = when (sender) {
-                "customer" -> "رسالة جديدة من الزبون"
-                "cashier" -> "رسالة جديدة من المحاسب"
-                "driver" -> "رسالة جديدة من السائق"
-                else -> "رسالة جديدة"
-            }
-            AlertNotifier.postNotification(
-                context = appCtx,
-                notificationId = notifSeq++,
-                title = title,
-                body = text.trim().take(120),
-                isMessage = true,
-                openStaffApp = (sender == "customer"),
-                soundEnabled = settings.value.soundAlertsEnabled
-            )
+            _toastMessage.emit("تم إرسال رسالتك")
         }
     }
 
     fun sendKitchenMessage(tableNumber: String, text: String) {
         viewModelScope.launch {
             repo.sendKitchenMessage(tableNumber, text)
-            AlertNotifier.postNotification(
-                context = appCtx,
-                notificationId = notifSeq++,
-                title = "رسالة من طاولة $tableNumber",
-                body = text.trim().take(120),
-                isMessage = true,
-                openStaffApp = true,
-                soundEnabled = settings.value.soundAlertsEnabled
-            )
             _toastMessage.emit("تم إرسال رسالتك إلى الكاشير")
         }
     }
@@ -409,15 +377,7 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     fun replyKitchenMessage(message: KitchenMessageEntity, reply: String) {
         viewModelScope.launch {
             repo.replyKitchenMessage(message, reply)
-            AlertNotifier.postNotification(
-                context = appCtx,
-                notificationId = notifSeq++,
-                title = "رد الكاشير - طاولة ${message.tableNumber}",
-                body = reply.trim().take(120),
-                isMessage = true,
-                openStaffApp = false,
-                soundEnabled = settings.value.soundAlertsEnabled
-            )
+            _toastMessage.emit("تم إرسال الرد للطاولة")
         }
     }
 
@@ -434,12 +394,16 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun loginAdmin(pin: String): Boolean {
         val ok = pin.trim() == settings.value.adminPin
-        if (ok) _adminLoggedIn.value = true
+        if (ok) {
+            _adminLoggedIn.value = true
+            authPrefs.edit().putBoolean("admin_pin_unlocked", true).apply()
+        }
         return ok
     }
 
     fun logoutAdmin() {
         _adminLoggedIn.value = false
+        authPrefs.edit().putBoolean("admin_pin_unlocked", false).apply()
     }
 
     fun loginDriver(name: String, pin: String): Boolean {
@@ -513,15 +477,7 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     fun updateOrderStage(orderId: String, stage: OrderStage) {
         viewModelScope.launch {
             repo.updateOrderStage(orderId, stage)
-            AlertNotifier.postNotification(
-                context = appCtx,
-                notificationId = notifSeq++,
-                title = "تحديث حالة الطلب",
-                body = "أصبحت حالة الطلب الآن: ${stage.labelAr}",
-                isMessage = false,
-                openStaffApp = false,
-                soundEnabled = settings.value.soundAlertsEnabled
-            )
+            _toastMessage.emit("تم تحديث حالة الطلب: ${stage.labelAr}")
         }
     }
 
@@ -529,15 +485,6 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             val err = repo.transferOrderToDriver(orderId, driverName, invoice, fee)
             if (err == null) {
-                AlertNotifier.postNotification(
-                    context = appCtx,
-                    notificationId = notifSeq++,
-                    title = "طلب توصيل جديد للسائق $driverName",
-                    body = "فاتورة رقم #$invoice • رسوم التوصيل ${FormatAndJson.formatPriceYr(fee)}",
-                    isMessage = false,
-                    openStaffApp = true,
-                    soundEnabled = settings.value.soundAlertsEnabled
-                )
                 _toastMessage.emit("تم تحويل الطلب للسائق $driverName")
             }
             onResult(err)
@@ -547,15 +494,6 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     fun driverAckOrder(orderId: String, driverName: String) {
         viewModelScope.launch {
             repo.driverAckOrder(orderId, driverName)
-            AlertNotifier.postNotification(
-                context = appCtx,
-                notificationId = notifSeq++,
-                title = "استلام الفاتورة",
-                body = "أكد السائق $driverName استلام الفاتورة",
-                isMessage = true,
-                openStaffApp = true,
-                soundEnabled = settings.value.soundAlertsEnabled
-            )
             _toastMessage.emit("تم تأكيد استلام الفاتورة")
         }
     }
@@ -563,15 +501,6 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     fun driverConfirmDelivery(orderId: String, collected: Int) {
         viewModelScope.launch {
             repo.driverConfirmDelivery(orderId, collected)
-            AlertNotifier.postNotification(
-                context = appCtx,
-                notificationId = notifSeq++,
-                title = "تم تسليم الطلب",
-                body = "تم تحصيل مبلغ ${FormatAndJson.formatPriceYr(collected)} من الزبون",
-                isMessage = false,
-                openStaffApp = true,
-                soundEnabled = settings.value.soundAlertsEnabled
-            )
             _toastMessage.emit("تم تسجيل التسليم والمبلغ المحصل")
         }
     }
@@ -615,25 +544,32 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         openAdminApp: Boolean = false
     ) {
         viewModelScope.launch {
-            val (newCount, stageCount) = repo.upsertOrdersFromCloud(cloudOrders)
+            val (newCount, stageUpdates) = repo.upsertOrdersFromCloud(cloudOrders)
             if (initialCloudSyncDone) {
                 if (notifyOnNew && newCount > 0) {
                     AlertNotifier.postNotification(
                         context = appCtx,
                         notificationId = notifSeq++,
-                        title = "طلب جديد عبر الإنترنت!",
-                        body = "وصل $newCount طلب جديد من تطبيق الزبون",
+                        title = if (openAdminApp) "طلب جديد في المطعم" else "طلب توصيل جديد!",
+                        body = if (newCount == 1) "وصل طلب جديد من تطبيق الزبون الآن" else "وصل $newCount طلبات جديدة الآن",
                         isMessage = false,
                         openStaffApp = openStaffApp,
                         openAdminApp = openAdminApp,
                         soundEnabled = settings.value.soundAlertsEnabled
                     )
-                } else if (notifyOnStageChange && stageCount > 0) {
+                }
+                if (notifyOnStageChange && stageUpdates.isNotEmpty()) {
+                    val (orderNum, newStage) = stageUpdates.first()
+                    val body = if (stageUpdates.size == 1) {
+                        "طلب #$orderNum: ${newStage.labelAr}"
+                    } else {
+                        "تم تحديث حالة ${stageUpdates.size} طلبات الآن"
+                    }
                     AlertNotifier.postNotification(
                         context = appCtx,
                         notificationId = notifSeq++,
                         title = "تحديث حالة طلبك",
-                        body = "تم تحديث حالة طلبك الآن من المطعم",
+                        body = body,
                         isMessage = false,
                         openStaffApp = false,
                         openAdminApp = false,
@@ -642,6 +578,18 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
             initialCloudSyncDone = true
+        }
+    }
+
+    fun syncDriversFromCloud(cloudDrivers: List<CloudDriver>) {
+        viewModelScope.launch {
+            repo.syncDriversFromCloud(cloudDrivers)
+        }
+    }
+
+    fun syncOffersFromCloud(offersJson: String, timeOffersJson: String) {
+        viewModelScope.launch {
+            repo.syncOffersFromCloud(offersJson, timeOffersJson)
         }
     }
 
@@ -746,20 +694,6 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
             val newId = repo.submitAccessRequest(name, role, phone)
             staffPrefs.edit().putLong("active_request_id", newId).apply()
             _activeStaffRequestId.value = newId
-            val roleAr = when (role) {
-                "cashier" -> "محاسب"
-                "driver" -> "سائق"
-                else -> "مطبخ"
-            }
-            AlertNotifier.postNotification(
-                context = appCtx,
-                notificationId = notifSeq++,
-                title = "طلب إذن دخول جديد للإدارة",
-                body = "الموظف $name يطلب صلاحية الدخول كـ ($roleAr)",
-                isMessage = false,
-                openAdminApp = true,
-                soundEnabled = settings.value.soundAlertsEnabled
-            )
             _toastMessage.emit("تم إرسال طلب الإذن إلى الإدارة بنجاح")
         }
     }
@@ -775,15 +709,6 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             val finalPin = pin.trim().ifBlank { (1000 + SecureRandom().nextInt(9000)).toString() }
             repo.approveAccessRequest(request, finalPin)
-            AlertNotifier.postNotification(
-                context = appCtx,
-                notificationId = notifSeq++,
-                title = "تمت الموافقة على دخولك!",
-                body = "سمحت الإدارة بدخول ${request.staffName} إلى تطبيق عمليات دريم سيتي",
-                isMessage = false,
-                openStaffApp = true,
-                soundEnabled = settings.value.soundAlertsEnabled
-            )
             _toastMessage.emit("تم اعتماد دخول ${request.staffName}")
         }
     }

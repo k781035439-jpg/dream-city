@@ -52,7 +52,7 @@ service cloud.firestore {
           'restaurantName', 'tagline', 'whatsappNumber', 'deliveryFee',
           'deliveryOnly', 'deliveryEnabled', 'customerAppEnabled',
           'customerClosedMessage', 'staffAppEnabled', 'soundAlertsEnabled',
-          'menuWebUrl', 'updatedAt'
+          'menuWebUrl', 'offersJson', 'timeOffersJson', 'updatedAt'
         ])
         && data.restaurantName is string && data.restaurantName.size() >= 1 && data.restaurantName.size() <= 100
         && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 200))
@@ -65,6 +65,17 @@ service cloud.firestore {
         && data.staffAppEnabled is bool
         && (!('soundAlertsEnabled' in data) || data.soundAlertsEnabled is bool)
         && (!('menuWebUrl' in data) || (data.menuWebUrl is string && data.menuWebUrl.size() <= 300))
+        && (!('offersJson' in data) || (data.offersJson is string && data.offersJson.size() <= 8000))
+        && (!('timeOffersJson' in data) || (data.timeOffersJson is string && data.timeOffersJson.size() <= 8000))
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDriver(data) {
+      return data.keys().hasAll(['name', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'phone', 'active', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && data.active is bool
         && isValidTimestamp(data.updatedAt);
     }
 
@@ -233,6 +244,14 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create, update: if isAdmin() && isValidId(uid) && isValidAdminMember(incoming());
       allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 7. Public driver directory (no PINs/PII secrets; signed-in read, admin-only write)
+    match /drivers/{driverId} {
+      allow get: if isSignedIn() && isValidId(driverId);
+      allow list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(driverId) && isValidDriver(incoming());
+      allow delete: if isAdmin() && isValidId(driverId);
     }
   }
 }

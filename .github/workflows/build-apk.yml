@@ -42,7 +42,10 @@ jobs:
       - name: Ensure debug keystore exists and print Firebase SHA fingerprints
         shell: bash
         run: |
-          if [ ! -f debug.keystore ]; then
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "Restored debug.keystore from debug.keystore.base64."
+          elif [ ! -f debug.keystore ]; then
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \

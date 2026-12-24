@@ -6,7 +6,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,18 +23,34 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AssignmentTurnedIn
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeliveryDining
-import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.FiberNew
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -47,10 +65,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +79,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -97,6 +121,8 @@ fun CashierDeliveryScreen(
     val context = LocalContext.current
     var tab by remember { mutableStateOf("active") } // active, cash, all
     var flash by remember { mutableStateOf<String?>(null) }
+    var selectedOrderId by remember { mutableStateOf<String?>(null) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
     val deliveryOrders = remember(orders) { orders.filter { it.type == "delivery" } }
     val active = remember(deliveryOrders) { deliveryOrders.filter { it.status != OrderStage.CLOSED.key } }
@@ -109,6 +135,25 @@ fun CashierDeliveryScreen(
     val totalCollected = remember(deliveryOrders) { deliveryOrders.sumOf { it.driverCollected } }
     val totalReceived = remember(deliveryOrders) { deliveryOrders.sumOf { it.cashierReceived } }
     val totalDue = (totalCollected - totalReceived).coerceAtLeast(0)
+    val selectedOrder = remember(deliveryOrders, selectedOrderId) {
+        deliveryOrders.firstOrNull { it.id == selectedOrderId }
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = { Text("تسجيل الخروج؟") },
+            text = { Text("إذا خرجت ستحتاج لتسجيل الدخول بحساب Google مرة أخرى.") },
+            confirmButton = {
+                TextButton(onClick = { showLogoutDialog = false; onLogout() }) {
+                    Text("خروج", color = StatusDanger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -129,7 +174,9 @@ fun CashierDeliveryScreen(
                     IconButton(onClick = onTestSound) {
                         Icon(Icons.Rounded.NotificationsActive, contentDescription = "اختبار التنبيه", tint = MaterialTheme.colorScheme.primary)
                     }
-                    IconButton(onClick = onLogout) { Icon(Icons.Rounded.Logout, contentDescription = "خروج") }
+                    IconButton(onClick = { showLogoutDialog = true }) {
+                        Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "خروج")
+                    }
                 }
             }
         }
@@ -163,6 +210,7 @@ fun CashierDeliveryScreen(
                     FilterChip(
                         selected = tab == "active",
                         onClick = { tab = "active" },
+                        leadingIcon = { Icon(Icons.Rounded.DeliveryDining, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         label = { Text("النشطة (${active.size})") },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
@@ -171,7 +219,8 @@ fun CashierDeliveryScreen(
                     FilterChip(
                         selected = tab == "cash",
                         onClick = { tab = "cash" },
-                        label = { Text("عهدة تحتاج استلام (${pendingCash.size})") },
+                        leadingIcon = { Icon(Icons.Rounded.Payments, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        label = { Text("عهدة (${pendingCash.size})") },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -179,7 +228,8 @@ fun CashierDeliveryScreen(
                     FilterChip(
                         selected = tab == "all",
                         onClick = { tab = "all" },
-                        label = { Text("كل الطلبات (${deliveryOrders.size})") },
+                        leadingIcon = { Icon(Icons.Rounded.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        label = { Text("الكل (${deliveryOrders.size})") },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -198,204 +248,469 @@ fun CashierDeliveryScreen(
             items(shown, key = { it.id }) { order ->
                 val stage = OrderStage.fromKey(order.status)
                 val lines = remember(order.itemsJson) { FormatAndJson.parseOrderItems(order.itemsJson) }
+                val itemsCount = remember(lines) { lines.sumOf { it.quantity } }
                 val due = (order.driverCollected - order.cashierReceived).coerceAtLeast(0)
-                val ccMsgs = remember(allMessages, order.id) { allMessages.filter { it.orderId == order.id && it.channel == "cc" } }
-                val dcMsgs = remember(allMessages, order.id) { allMessages.filter { it.orderId == order.id && it.channel == "dc" } }
-
-                var chosenDriver by remember(order.id, order.driverName) { mutableStateOf(order.driverName) }
-                var driverExpanded by remember(order.id) { mutableStateOf(false) }
-                var invoice by remember(order.id, order.invoiceNumber) { mutableStateOf(order.invoiceNumber) }
-                var feeText by remember(order.id, order.deliveryFee) { mutableStateOf(if (order.deliveryFee > 0) "${order.deliveryFee}" else "") }
-                var receiptText by remember(order.id) { mutableStateOf("") }
-                var customerMsg by remember(order.id) { mutableStateOf("") }
-                var driverMsg by remember(order.id) { mutableStateOf("") }
+                val msgCount = remember(allMessages, order.id) {
+                    allMessages.count { it.orderId == order.id && (it.channel == "cc" || it.channel == "dc") }
+                }
+                val (stageIcon, stageAccent) = cashierStageIconAndColor(stage)
 
                 Card(
+                    onClick = { selectedOrderId = order.id },
                     shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(1.2.dp, if (stage == OrderStage.NEW) stageAccent.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column {
-                                Text(order.customerName.ifBlank { "زبون توصيل" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text("#${order.orderNumber} • ${FormatAndJson.formatTime(order.createdAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            StatusPill(stage = stage)
-                        }
-
-                        Text("📍 ${order.address}", style = MaterialTheme.typography.bodyMedium)
-                        Text("الجوال: ${order.customerPhone}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-                        lines.forEach {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("• ${it.name} × ${it.quantity}", style = MaterialTheme.typography.bodySmall)
-                                Text(FormatAndJson.formatPriceYr(it.price * it.quantity), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("الإجمالي مع التوصيل", style = MaterialTheme.typography.titleSmall)
-                            Text(FormatAndJson.formatPriceYr(order.subtotal + order.deliveryFee), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                        }
-
-                        if (!order.transferred) {
-                            ExposedDropdownMenuBox(expanded = driverExpanded, onExpandedChange = { driverExpanded = it }) {
-                                OutlinedTextField(
-                                    value = chosenDriver.ifBlank { "اختر السائق" },
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = driverExpanded) },
-                                    modifier = Modifier
-                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                        .fillMaxWidth()
-                                )
-                                ExposedDropdownMenu(expanded = driverExpanded, onDismissRequest = { driverExpanded = false }) {
-                                    drivers.forEach { d ->
-                                        DropdownMenuItem(text = { Text(d.name) }, onClick = { chosenDriver = d.name; driverExpanded = false })
-                                    }
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(
-                                    value = invoice,
-                                    onValueChange = { invoice = it },
-                                    label = { Text("رقم الفاتورة") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = feeText,
-                                    onValueChange = { feeText = FormatAndJson.normalizeDigits(it).filter(Char::isDigit) },
-                                    label = { Text("رسوم التوصيل") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
-                                    modifier = Modifier.weight(0.9f)
-                                )
-                            }
-                            Button(
-                                onClick = {
-                                    onTransfer(order.id, chosenDriver, invoice, feeText.toIntOrNull() ?: 0) { err ->
-                                        flash = err
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess),
-                                shape = RoundedCornerShape(12.dp),
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(stageAccent.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text("اعتماد وتحويل للسائق")
-                            }
-                        } else {
-                            Surface(color = StatusSuccess.copy(alpha = 0.14f), shape = RoundedCornerShape(12.dp)) {
-                                Text(
-                                    text = "محوّل إلى: ${order.driverName} • فاتورة #${order.invoiceNumber} • ${if (order.driverAck) "استلم الفاتورة" else "بانتظار استلام السائق"}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = StatusSuccess,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                Icon(
+                                    imageVector = stageIcon,
+                                    contentDescription = stage.labelAr,
+                                    tint = stageAccent,
+                                    modifier = Modifier.size(26.dp)
                                 )
                             }
-                        }
-
-                        if (stage != OrderStage.CLOSED) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val nextStages = listOf(
-                                    OrderStage.RECEIVED to "استلام",
-                                    OrderStage.PREPARING to "تحضير",
-                                    OrderStage.OUT to "خرج للتوصيل",
-                                    OrderStage.CLOSED to "تم التسليم"
-                                )
-                                items(nextStages) { (st, lbl) ->
-                                    OutlinedButton(
-                                        onClick = { onUpdateStage(order.id, st) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) {
-                                        Text(lbl)
-                                    }
-                                }
-                            }
-                        }
-
-                        if (due > 0) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-                            Text("المتبقي على السائق: ${FormatAndJson.formatPriceYr(due)}", color = BrandOrange, style = MaterialTheme.typography.labelLarge)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(
-                                    value = receiptText,
-                                    onValueChange = { receiptText = FormatAndJson.normalizeDigits(it).filter(Char::isDigit) },
-                                    label = { Text("المبلغ المستلم الآن") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Button(
-                                    onClick = {
-                                        val amt = receiptText.toIntOrNull() ?: 0
-                                        onRecordReceipt(order.id, amt) { err ->
-                                            flash = err
-                                            if (err == null) receiptText = ""
-                                        }
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess),
-                                    modifier = Modifier.heightIn(min = 50.dp)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("استلام")
+                                    Text(
+                                        text = order.customerName.ifBlank { "زبون توصيل" },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    StatusPill(stage = stage)
+                                }
+                                Text(
+                                    text = "#${order.orderNumber} • ${FormatAndJson.formatTime(order.createdAt)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (order.address.isNotBlank()) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            text = order.address,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = { ExternalIntents.dialPhone(context, order.customerPhone) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                            ) {
-                                Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("اتصال")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OrderMiniInfoChip(Icons.Rounded.ShoppingBag, "$itemsCount صنف", MaterialTheme.colorScheme.primary)
+                            OrderMiniInfoChip(
+                                Icons.Rounded.DeliveryDining,
+                                if (order.transferred) order.driverName else "غير محوّل",
+                                if (order.transferred) StatusSuccess else BrandOrange
+                            )
+                            if (due > 0) {
+                                OrderMiniInfoChip(Icons.Rounded.Payments, FormatAndJson.formatPrice(due), StatusDanger)
                             }
-                            OutlinedButton(
-                                onClick = { ExternalIntents.openMapDirections(context, order.latitude, order.longitude, order.address) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                            ) {
-                                Icon(Icons.Rounded.Map, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("الموقع")
+                            if (msgCount > 0) {
+                                OrderMiniInfoChip(Icons.Rounded.ChatBubbleOutline, "$msgCount", StatusInfo)
                             }
                         }
 
-                        // Customer Chat
-                        StaffQuickChatBox(
-                            title = "محادثة الزبون (${ccMsgs.size})",
-                            messages = ccMsgs,
-                            draft = customerMsg,
-                            onDraftChange = { customerMsg = it },
-                            placeholder = "رسالة للزبون…",
-                            onSend = {
-                                onSendMessage(order.id, "cc", customerMsg)
-                                customerMsg = ""
-                            }
-                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
 
-                        // Driver Internal Chat
-                        StaffQuickChatBox(
-                            title = "محادثة السائق الداخلية (${dcMsgs.size})",
-                            messages = dcMsgs,
-                            draft = driverMsg,
-                            onDraftChange = { driverMsg = it },
-                            placeholder = "رسالة للسائق…",
-                            onSend = {
-                                onSendMessage(order.id, "dc", driverMsg)
-                                driverMsg = ""
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = FormatAndJson.formatPriceYr(order.subtotal + order.deliveryFee),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { ExternalIntents.dialPhone(context, order.customerPhone) }) {
+                                    Icon(Icons.Rounded.Phone, contentDescription = "اتصال بالزبون", tint = StatusSuccess)
+                                }
+                                IconButton(onClick = { ExternalIntents.openMapDirections(context, order.latitude, order.longitude, order.address) }) {
+                                    Icon(Icons.Rounded.Map, contentDescription = "موقع الزبون", tint = StatusInfo)
+                                }
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("فتح", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "فتح تفاصيل الطلب", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                    }
+                                }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (selectedOrder != null) {
+        CashierOrderDetailSheet(
+            order = selectedOrder,
+            allMessages = allMessages,
+            drivers = drivers,
+            onDismiss = { selectedOrderId = null },
+            onTransfer = { drv, invoice, fee, onRes ->
+                onTransfer(selectedOrder.id, drv, invoice, fee) { err ->
+                    flash = err
+                    onRes(err)
+                }
+            },
+            onUpdateStage = { stage -> onUpdateStage(selectedOrder.id, stage) },
+            onRecordReceipt = { amt, onRes ->
+                onRecordReceipt(selectedOrder.id, amt) { err ->
+                    flash = err
+                    onRes(err)
+                }
+            },
+            onSendMessage = { ch, txt -> onSendMessage(selectedOrder.id, ch, txt) }
+        )
+    }
+}
+
+private fun cashierStageIconAndColor(stage: OrderStage): Pair<ImageVector, Color> = when (stage) {
+    OrderStage.NEW -> Icons.Rounded.FiberNew to StatusDanger
+    OrderStage.RECEIVED -> Icons.Rounded.AssignmentTurnedIn to StatusInfo
+    OrderStage.PREPARING -> Icons.Rounded.Restaurant to StatusWarning
+    OrderStage.READY -> Icons.Rounded.CheckCircle to StatusSuccess
+    OrderStage.OUT -> Icons.Rounded.DeliveryDining to BrandOrange
+    OrderStage.CLOSED -> Icons.Rounded.TaskAlt to StatusSuccess
+}
+
+@Composable
+private fun OrderMiniInfoChip(icon: ImageVector, label: String, color: Color) {
+    Surface(
+        color = color.copy(alpha = 0.13f),
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CashierOrderDetailSheet(
+    order: OrderEntity,
+    allMessages: List<OrderMessageEntity>,
+    drivers: List<DriverEntity>,
+    onDismiss: () -> Unit,
+    onTransfer: (driver: String, invoice: String, fee: Int, onResult: (String?) -> Unit) -> Unit,
+    onUpdateStage: (OrderStage) -> Unit,
+    onRecordReceipt: (amount: Int, onResult: (String?) -> Unit) -> Unit,
+    onSendMessage: (channel: String, text: String) -> Unit
+) {
+    val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val stage = OrderStage.fromKey(order.status)
+    val lines = remember(order.itemsJson) { FormatAndJson.parseOrderItems(order.itemsJson) }
+    val due = (order.driverCollected - order.cashierReceived).coerceAtLeast(0)
+    val ccMsgs = remember(allMessages, order.id) { allMessages.filter { it.orderId == order.id && it.channel == "cc" } }
+    val dcMsgs = remember(allMessages, order.id) { allMessages.filter { it.orderId == order.id && it.channel == "dc" } }
+
+    var chosenDriver by remember(order.id, order.driverName) { mutableStateOf(order.driverName) }
+    var driverExpanded by remember(order.id) { mutableStateOf(false) }
+    var invoice by remember(order.id, order.invoiceNumber) { mutableStateOf(order.invoiceNumber) }
+    var feeText by remember(order.id, order.deliveryFee) { mutableStateOf(if (order.deliveryFee > 0) "${order.deliveryFee}" else "") }
+    var receiptText by remember(order.id) { mutableStateOf("") }
+    var chatTab by remember(order.id) { mutableStateOf("cc") }
+    var customerMsg by remember(order.id) { mutableStateOf("") }
+    var driverMsg by remember(order.id) { mutableStateOf("") }
+    var sheetError by remember(order.id) { mutableStateOf<String?>(null) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                    Column {
+                        Text(order.customerName.ifBlank { "زبون توصيل" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("طلب #${order.orderNumber} • ${FormatAndJson.formatTime(order.createdAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = "إغلاق")
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatusPill(stage = stage)
+                OrderMiniInfoChip(Icons.Rounded.Phone, order.customerPhone.ifBlank { "غير مسجل" }, StatusSuccess)
+            }
+
+            if (order.address.isNotBlank()) {
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Text(order.address, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { ExternalIntents.dialPhone(context, order.customerPhone) },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("اتصال")
+                }
+                OutlinedButton(
+                    onClick = { ExternalIntents.openMapDirections(context, order.latitude, order.longitude, order.address) },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Rounded.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("الموقع")
+                }
+            }
+
+            if (sheetError != null) {
+                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(sheetError!!, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            // Items
+            Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.ShoppingBag, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Text("أصناف الطلب (${lines.sumOf { it.quantity }})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    }
+                    lines.forEach {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("• ${it.name} × ${it.quantity}", style = MaterialTheme.typography.bodySmall)
+                            Text(FormatAndJson.formatPriceYr(it.price * it.quantity), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("الإجمالي مع التوصيل", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(FormatAndJson.formatPriceYr(order.subtotal + order.deliveryFee), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            // Driver Assignment
+            if (!order.transferred) {
+                ExposedDropdownMenuBox(expanded = driverExpanded, onExpandedChange = { driverExpanded = it }) {
+                    OutlinedTextField(
+                        value = chosenDriver.ifBlank { if (drivers.isEmpty()) "لا يوجد سائقون مضافون" else "اختر السائق" },
+                        onValueChange = {},
+                        readOnly = true,
+                        leadingIcon = { Icon(Icons.Rounded.DeliveryDining, contentDescription = null) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = driverExpanded) },
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = driverExpanded, onDismissRequest = { driverExpanded = false }) {
+                        drivers.forEach { d ->
+                            DropdownMenuItem(
+                                text = { Text(if (d.phone.isNotBlank()) "${d.name} (${d.phone})" else d.name) },
+                                onClick = { chosenDriver = d.name; driverExpanded = false }
+                            )
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = invoice,
+                        onValueChange = { invoice = it },
+                        label = { Text("رقم الفاتورة") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = feeText,
+                        onValueChange = { feeText = FormatAndJson.normalizeDigits(it).filter(Char::isDigit) },
+                        label = { Text("رسوم التوصيل") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(0.9f)
+                    )
+                }
+                Button(
+                    onClick = {
+                        onTransfer(chosenDriver, invoice, feeText.toIntOrNull() ?: 0) { err ->
+                            sheetError = err
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
+                ) {
+                    Icon(Icons.Rounded.DeliveryDining, contentDescription = null)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("اعتماد وتحويل للسائق")
+                }
+            } else {
+                Surface(color = StatusSuccess.copy(alpha = 0.14f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = StatusSuccess)
+                        Text(
+                            text = "محوّل إلى: ${order.driverName} • فاتورة #${order.invoiceNumber} • ${if (order.driverAck) "استلم الفاتورة" else "بانتظار الاستلام"}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = StatusSuccess
                         )
                     }
                 }
+            }
+
+            // Stage Buttons
+            if (stage != OrderStage.CLOSED) {
+                Text("تحديث حالة الطلب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val nextStages = listOf(
+                        Triple(OrderStage.RECEIVED, "استلام", Icons.Rounded.AssignmentTurnedIn),
+                        Triple(OrderStage.PREPARING, "تحضير", Icons.Rounded.Restaurant),
+                        Triple(OrderStage.OUT, "خرج للتوصيل", Icons.Rounded.DeliveryDining),
+                        Triple(OrderStage.CLOSED, "تم التسليم", Icons.Rounded.TaskAlt)
+                    )
+                    items(nextStages) { (st, lbl, ic) ->
+                        OutlinedButton(
+                            onClick = { onUpdateStage(st) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(ic, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(lbl)
+                        }
+                    }
+                }
+            }
+
+            // Cash Receipt
+            if (due > 0) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                Text("المتبقي على السائق: ${FormatAndJson.formatPriceYr(due)}", color = BrandOrange, style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = receiptText,
+                        onValueChange = { receiptText = FormatAndJson.normalizeDigits(it).filter(Char::isDigit) },
+                        label = { Text("المبلغ المستلم الآن") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            val amt = receiptText.toIntOrNull() ?: 0
+                            onRecordReceipt(amt) { err ->
+                                sheetError = err
+                                if (err == null) receiptText = ""
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess),
+                        modifier = Modifier.heightIn(min = 50.dp)
+                    ) {
+                        Text("استلام")
+                    }
+                }
+            }
+
+            // Tabbed Chat
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = chatTab == "cc",
+                    onClick = { chatTab = "cc" },
+                    leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text("الزبون (${ccMsgs.size})") },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+                FilterChip(
+                    selected = chatTab == "dc",
+                    onClick = { chatTab = "dc" },
+                    leadingIcon = { Icon(Icons.Rounded.DeliveryDining, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text("السائق (${dcMsgs.size})") },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+            }
+            if (chatTab == "cc") {
+                StaffQuickChatBox(
+                    title = "محادثة الزبون",
+                    messages = ccMsgs,
+                    draft = customerMsg,
+                    onDraftChange = { customerMsg = it },
+                    placeholder = "رسالة للزبون…",
+                    onSend = {
+                        onSendMessage("cc", customerMsg)
+                        customerMsg = ""
+                    }
+                )
+            } else {
+                StaffQuickChatBox(
+                    title = "محادثة السائق الداخلية",
+                    messages = dcMsgs,
+                    draft = driverMsg,
+                    onDraftChange = { driverMsg = it },
+                    placeholder = "رسالة للسائق…",
+                    onSend = {
+                        onSendMessage("dc", driverMsg)
+                        driverMsg = ""
+                    }
+                )
             }
         }
     }
@@ -528,7 +843,7 @@ fun DriverScreen(
                     IconButton(onClick = onTestSound) {
                         Icon(Icons.Rounded.NotificationsActive, contentDescription = "اختبار التنبيه", tint = MaterialTheme.colorScheme.primary)
                     }
-                    IconButton(onClick = onLogout) { Icon(Icons.Rounded.Logout, contentDescription = "خروج") }
+                    IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "خروج") }
                 }
             }
         }
@@ -720,7 +1035,7 @@ private fun StaffQuickChatBox(
                     onClick = onSend,
                     enabled = draft.isNotBlank()
                 ) {
-                    Icon(Icons.Rounded.Send, contentDescription = "إرسال", tint = if (draft.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "إرسال", tint = if (draft.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

@@ -23,6 +23,18 @@ data class CloudRestaurantConfig(
     val staffAppEnabled: Boolean = true,
     val soundAlertsEnabled: Boolean = true,
     val menuWebUrl: String = DEFAULT_WEB_MENU_URL,
+    val offersJson: String = "",
+    val timeOffersJson: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class CloudDriver(
+    @DocumentId val id: String = "",
+    val name: String = "",
+    val phone: String = "",
+    val active: Boolean = true,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 

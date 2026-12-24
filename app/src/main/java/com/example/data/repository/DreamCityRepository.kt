@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.data.cloud.CloudDriver
 import com.example.data.cloud.CloudOrder
 import com.example.data.cloud.cloudStageToLocalKey
 import com.example.data.local.AppSettingsEntity
@@ -83,9 +84,9 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
         db.orderDao().deleteById(orderId)
     }
 
-    suspend fun upsertOrdersFromCloud(cloudOrders: List<CloudOrder>): Pair<Int, Int> {
+    suspend fun upsertOrdersFromCloud(cloudOrders: List<CloudOrder>): Pair<Int, List<Pair<Int, OrderStage>>> {
         var newOrders = 0
-        var stageUpdates = 0
+        val stageUpdates = mutableListOf<Pair<Int, OrderStage>>()
         val now = System.currentTimeMillis()
         var maxNum = db.orderDao().getMaxOrderNumber() ?: 1000
         for (c in cloudOrders) {
@@ -134,7 +135,9 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
                             updatedAt = updatedMs
                         )
                     )
-                    if (changedStage) stageUpdates += 1
+                    if (changedStage) {
+                        stageUpdates.add(existing.orderNumber to OrderStage.fromKey(mappedStatus))
+                    }
                 }
             }
         }
@@ -429,11 +432,51 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
 
     // Drivers & Settings
     suspend fun addDriver(name: String, pin: String, phone: String) {
-        if (name.isBlank() || pin.isBlank()) return
-        db.driverDao().insert(DriverEntity(name = name.trim(), pin = pin.trim(), phone = phone.trim()))
+        val cleanName = name.trim()
+        if (cleanName.isBlank() || pin.isBlank()) return
+        val existing = db.driverDao().getAll().firstOrNull { it.name.trim() == cleanName }
+        if (existing != null) {
+            db.driverDao().update(existing.copy(pin = pin.trim(), phone = phone.trim()))
+        } else {
+            db.driverDao().insert(DriverEntity(name = cleanName, pin = pin.trim(), phone = phone.trim()))
+        }
     }
 
     suspend fun deleteDriver(driver: DriverEntity) = db.driverDao().delete(driver)
+
+    suspend fun syncDriversFromCloud(cloudDrivers: List<CloudDriver>) {
+        if (cloudDrivers.isEmpty()) return
+        val local = db.driverDao().getAll()
+        val localByName = local.associateBy { it.name.trim() }
+        val cloudNames = cloudDrivers.map { it.name.trim() }.filter { it.isNotEmpty() }.toSet()
+
+        for (cd in cloudDrivers) {
+            val cleanName = cd.name.trim()
+            if (cleanName.isEmpty()) continue
+            val existing = localByName[cleanName]
+            if (existing == null) {
+                db.driverDao().insert(DriverEntity(name = cleanName, pin = "", phone = cd.phone.trim()))
+            } else if (existing.phone != cd.phone.trim()) {
+                db.driverDao().update(existing.copy(phone = cd.phone.trim()))
+            }
+        }
+
+        // Remove stale drivers that were deleted by Admin (keep local-only PIN-protected entries only if cloud empty)
+        for (l in local) {
+            if (l.name.trim() !in cloudNames) {
+                db.driverDao().delete(l)
+            }
+        }
+    }
+
+    suspend fun syncOffersFromCloud(offersJson: String, timeOffersJson: String) {
+        val current = db.settingsDao().getSettings() ?: return
+        val nextOffers = offersJson.ifBlank { current.offersJson }
+        val nextTimeOffers = timeOffersJson.ifBlank { current.timeOffersJson }
+        if (nextOffers != current.offersJson || nextTimeOffers != current.timeOffersJson) {
+            db.settingsDao().upsert(current.copy(offersJson = nextOffers, timeOffersJson = nextTimeOffers))
+        }
+    }
 
     suspend fun updateSettings(settings: AppSettingsEntity) = db.settingsDao().upsert(settings)
 

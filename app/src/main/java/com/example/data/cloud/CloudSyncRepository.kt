@@ -83,6 +83,8 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
                 "staffAppEnabled" to config.staffAppEnabled,
                 "soundAlertsEnabled" to config.soundAlertsEnabled,
                 "menuWebUrl" to config.menuWebUrl.trim().take(300),
+                "offersJson" to config.offersJson.take(8000),
+                "timeOffersJson" to config.timeOffersJson.take(8000),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             db.collection("restaurantConfig").document("main").set(payload).await()
@@ -369,6 +371,75 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
         return try {
             requireUserId()
             db.collection("orders").document(orderId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    // ---- 4. Public Drivers Directory (synced live across Admin, Staff & Customer; no PINs) ----
+    fun observeDrivers(): Flow<List<CloudDriver>> = flow {
+        val uid = requireUserId()
+        val path = "drivers"
+        emitAll(
+            db.collection("drivers")
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(
+                        CloudDriver::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).filter { it.active && it.name.isNotBlank() }
+                        .sortedBy { it.name }
+                }
+                .catch { error ->
+                    val fsError = unwrapFirestoreError(error)
+                    if (fsError == null && error is CancellationException) throw error
+                    if (auth.currentUser?.uid == uid) {
+                        handleFirestoreError(fsError ?: error, OperationType.LIST, path)
+                    }
+                    throw error
+                }
+        )
+    }
+
+    private fun driverDocId(name: String): String {
+        val normalized = name.trim().lowercase()
+        val hash = normalized.hashCode().toUInt().toString(16)
+        return "drv_$hash"
+    }
+
+    suspend fun upsertCloudDriver(name: String, phone: String): Result<Unit> {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return Result.failure(IllegalArgumentException("اسم السائق مطلوب"))
+        val docId = driverDocId(cleanName)
+        val path = "drivers/$docId"
+        return try {
+            requireUserId()
+            val payload = mapOf(
+                "name" to cleanName.take(80),
+                "phone" to phone.trim().take(30),
+                "active" to true,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("drivers").document(docId).set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteCloudDriver(name: String): Result<Unit> {
+        val docId = driverDocId(name)
+        val path = "drivers/$docId"
+        return try {
+            requireUserId()
+            db.collection("drivers").document(docId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

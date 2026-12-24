@@ -134,15 +134,17 @@ object AlertNotifier {
             if (!granted) return
         }
 
-        val targetClassName = when {
-            openAdminApp -> "com.example.AdminActivity"
-            openStaffApp -> "com.example.StaffActivity"
-            else -> "com.example.MainActivity"
-        }
-        val intent = (resolveActivityIntent(context, targetClassName)
-            ?: context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val intent = (context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?: resolveActivityIntent(
+                context,
+                when {
+                    openAdminApp -> "com.example.AdminActivity"
+                    openStaffApp -> "com.example.StaffActivity"
+                    else -> "com.example.MainActivity"
+                }
+            )
             ?: Intent()).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val pi = PendingIntent.getActivity(
             context,

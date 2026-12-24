@@ -177,11 +177,80 @@ fun DreamCityLogoBadge(
 }
 
 fun categoryFoodDrawableRes(category: String): Int = when {
-    category.contains("بحري") || category.contains("سمك") -> R.drawable.img_food_seafood
-    category.contains("مشروب") || category.contains("عصير") -> R.drawable.img_food_drinks
-    category.contains("حلوي") || category.contains("مثلج") || category.contains("فتة") || category.contains("فطور") -> R.drawable.img_food_desserts
-    category.contains("شاورما") || category.contains("بروست") || category.contains("بيتزا") || category.contains("برجر") || category.contains("مقبلات") || category.contains("سلط") -> R.drawable.img_food_shawarma_burger
-    else -> R.drawable.img_food_grills
+    category.contains("بحري") || category.contains("سمك") -> R.drawable.img_yemeni_seafood
+    category.contains("مشروب") || category.contains("عصير") -> R.drawable.img_yemeni_drinks
+    category.contains("حلوي") || category.contains("مثلج") -> R.drawable.img_yemeni_kunafa
+    category.contains("فتة") || category.contains("مخبوز") -> R.drawable.img_yemeni_fattah
+    category.contains("فطور") || category.contains("فول") -> R.drawable.img_yemeni_breakfast
+    category.contains("سلط") || category.contains("مقبلات") -> R.drawable.img_yemeni_appetizers
+    category.contains("أرز") || category.contains("رز") -> R.drawable.img_yemeni_biryani
+    category.contains("عربية") || category.contains("شورب") -> R.drawable.img_yemeni_stew
+    category.contains("شاورما") || category.contains("بروست") -> R.drawable.img_yemeni_broast
+    category.contains("بيتزا") || category.contains("برجر") || category.contains("سندوتش") -> R.drawable.img_yemeni_pizza_burger
+    category.contains("لحوم") || category.contains("مشوي") || category.contains("دجاج") -> R.drawable.img_yemeni_grills
+    else -> R.drawable.img_yemeni_mandi
+}
+
+fun dishFoodDrawableRes(dishName: String, category: String): Int {
+    val n = dishName.lowercase()
+    return when {
+        n.contains("سلتة") || n.contains("سلته") || n.contains("فحسة") || n.contains("فحسه") ||
+            n.contains("عقدة") || n.contains("عقده") || n.contains("دقة") || n.contains("دقه") ||
+            n.contains("طفاية") || n.contains("قلابة") || n.contains("مزموم") -> R.drawable.img_yemeni_saltah
+
+        n.contains("مندي") || n.contains("حنيذ") || n.contains("مدفون") ||
+            n.contains("ذبيحة") || n.contains("رأس غنم") -> R.drawable.img_yemeni_mandi
+
+        n.contains("برياني") || n.contains("مضغوط") || n.contains("بشاور") -> R.drawable.img_yemeni_biryani
+
+        n.contains("فتة") || n.contains("فته") || n.contains("معصوب") ||
+            n.contains("عريكة") || n.contains("عريكه") || n.contains("ملوح") ||
+            n.contains("رغيف") || n.contains("دبل كرس") -> R.drawable.img_yemeni_fattah
+
+        n.contains("فول") || n.contains("فاصوليا") || n.contains("بيض") ||
+            n.contains("بازيليا") || (n.contains("تونة") && !n.contains("بيتزا") && !n.contains("سلط")) -> R.drawable.img_yemeni_breakfast
+
+        n.contains("برمة") || n.contains("برمه") || n.contains("ملوخية") || n.contains("بامية") ||
+            n.contains("محشي") || n.contains("مسقع") || n.contains("شربة") || n.contains("شوربة") ||
+            n.contains("مشكل فرم") || n.contains("مشكل عادي") || n.contains("هوري") ||
+            n.contains("مجموع") || n.contains("معكرونة") || n.contains("شعيرية") -> R.drawable.img_yemeni_stew
+
+        n.contains("شفوت") || n.contains("سحاوق") || n.contains("حمص") || n.contains("حُمص") ||
+            n.contains("متبل") || n.contains("تبولة") || n.contains("بابا غنوج") ||
+            n.contains("ورق عنب") || n.contains("مخلل") || n.contains("سلطة") || n.contains("سلط") ||
+            n.contains("فتوش") || n.contains("زيتون") || n.contains("زبادي") -> R.drawable.img_yemeni_appetizers
+
+        n.contains("صيادية") || n.contains("سمك") || n.contains("جمبري") ||
+            n.contains("لخم") || n.contains("لُخم") || n.contains("لٌخم") ||
+            n.contains("بنجيز") || n.contains("ديرك") || n.contains("اسكالوب") ||
+            n.contains("بحري") -> R.drawable.img_yemeni_seafood
+
+        n.contains("بروست") || n.contains("شاورما") || n.contains("شيبس") ||
+            n.contains("زنجر") || n.contains("فاهيتا") -> R.drawable.img_yemeni_broast
+
+        n.contains("بيتزا") || n.contains("برجر") -> R.drawable.img_yemeni_pizza_burger
+
+        n.contains("كباب") || n.contains("أوصال") || n.contains("شيش") ||
+            n.contains("فحم") || n.contains("شواية") || n.contains("مسحب") ||
+            n.contains("فروج") || n.contains("مبشور") || n.contains("كبده") ||
+            n.contains("كبدة") || n.contains("مشاوي") || n.contains("مارينا") ||
+            n.contains("دفة") || n.contains("لحم صغار") -> R.drawable.img_yemeni_grills
+
+        n.contains("كنافة") || n.contains("بقلاوة") || n.contains("بسبوسة") ||
+            n.contains("بلح الشام") || n.contains("زنود") || n.contains("معمول") ||
+            n.contains("ترته") || n.contains("جاتو") || n.contains("كيك") ||
+            n.contains("تشيز") || n.contains("موس") || n.contains("سويس") ||
+            n.contains("براونيز") || n.contains("بيتفور") || n.contains("سابله") ||
+            n.contains("غريبات") || n.contains("موالح") || n.contains("أيسكريم") ||
+            n.contains("تريجليه") || n.contains("فواكة") -> R.drawable.img_yemeni_kunafa
+
+        n.contains("عصير") || n.contains("عرائسي") || n.contains("فخفخينة") ||
+            n.contains("كوكتيل") || n.contains("شاي") || n.contains("قهوة") ||
+            n.contains("نسكافي") || n.contains("كوكاكولا") || n.contains("ماء") ||
+            n.contains("مانجو") || n.contains("ليمون") -> R.drawable.img_yemeni_drinks
+
+        else -> categoryFoodDrawableRes(category)
+    }
 }
 
 @Composable
@@ -190,10 +259,11 @@ fun DishImage(
     category: String,
     contentDescription: String,
     iconSize: Dp = 40.dp,
+    dishName: String = contentDescription,
     modifier: Modifier = Modifier
 ) {
     val visual = remember(category) { DreamCityCatalog.visualFor(category) }
-    val drawableRes = remember(category) { categoryFoodDrawableRes(category) }
+    val drawableRes = remember(dishName, category) { dishFoodDrawableRes(dishName, category) }
     val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = imagePath) {
         value = if (imagePath.isNotBlank()) {
             withContext(Dispatchers.IO) { ImageStorage.loadImageBitmap(imagePath) }
@@ -222,7 +292,7 @@ fun DishImage(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f))
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.22f))
                         )
                     )
             )
@@ -445,12 +515,13 @@ fun CategoryCard(
     val drawableRes = remember(categoryName) { categoryFoodDrawableRes(categoryName) }
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1.12f)
+            .aspectRatio(1.06f)
             .testTag("category_card_$categoryName")
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -466,8 +537,9 @@ fun CategoryCard(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.Black.copy(alpha = 0.25f),
-                                Color.Black.copy(alpha = 0.78f)
+                                Color.Black.copy(alpha = 0.14f),
+                                Color.Black.copy(alpha = 0.42f),
+                                Color.Black.copy(alpha = 0.86f)
                             )
                         )
                     )
@@ -478,49 +550,60 @@ fun CategoryCard(
                     .padding(12.dp)
             ) {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.56f),
+                    color = Color.Black.copy(alpha = 0.58f),
+                    border = BorderStroke(0.5.dp, Color(0xFFFFD88A).copy(alpha = 0.5f)),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.align(Alignment.TopEnd)
                 ) {
                     Text(
                         text = "$itemCount صنف",
                         style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
                         color = Color(0xFFFFD88A),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
 
-                Icon(
-                    imageVector = visual.icon,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.92f),
+                Box(
                     modifier = Modifier
-                        .size(28.dp)
-                        .align(Alignment.TopStart)
-                )
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                        .align(Alignment.TopStart),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = visual.icon,
+                        contentDescription = null,
+                        tint = Color(0xFFFFD88A),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
 
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-            ) {
-                Text(
-                    text = categoryName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 20.sp
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = visual.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.78f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                ) {
+                    Text(
+                        text = categoryName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 20.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = visual.subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.82f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -535,9 +618,10 @@ fun DishCard(
 ) {
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier
             .fillMaxWidth()
             .testTag("dish_card_${item.id}")
@@ -546,12 +630,15 @@ fun DishCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(104.dp)
+                    .height(126.dp)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(17.dp))
             ) {
                 DishImage(
                     imagePath = item.imageUri,
                     category = item.category,
                     contentDescription = item.name,
+                    dishName = item.name,
                     iconSize = 40.dp,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -566,31 +653,50 @@ fun DishCard(
                             Text(
                                 text = "غير متوفر",
                                 style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
                                 color = Color.White,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                             )
                         }
                     }
-                } else if (item.tags.isNotEmpty()) {
-                    val primaryTag = item.tags.first()
+                } else {
+                    if (item.tags.isNotEmpty()) {
+                        val primaryTag = item.tags.first()
+                        Surface(
+                            color = if (primaryTag == "مميز") Color(0xFFFFA500) else Color.Black.copy(alpha = 0.62f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(7.dp)
+                        ) {
+                            Text(
+                                text = primaryTag,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (primaryTag == "مميز") Color(0xFF17110A) else Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                     Surface(
-                        color = if (primaryTag == "مميز") Color(0xFFFFA500) else Color.Black.copy(alpha = 0.58f),
-                        shape = RoundedCornerShape(12.dp),
+                        color = Color.Black.copy(alpha = 0.58f),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(8.dp)
+                            .align(Alignment.BottomEnd)
+                            .padding(7.dp)
                     ) {
                         Text(
-                            text = primaryTag,
+                            text = item.category,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (primaryTag == "مميز") Color(0xFF17110A) else Color.White,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            color = Color(0xFFFFE5B4),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
-            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Column(modifier = Modifier.padding(start = 11.dp, end = 6.dp, top = 4.dp, bottom = 8.dp)) {
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.titleSmall,
@@ -598,9 +704,10 @@ fun DishCard(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    minLines = 2
+                    minLines = 2,
+                    lineHeight = 19.sp
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -730,17 +837,19 @@ fun DreamCityBottomBar(
     cartCount: Int,
     onSelectTab: (CustomerTab) -> Unit
 ) {
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 8.dp,
-        modifier = Modifier
-            .navigationBarsPadding()
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-            )
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        tonalElevation = 10.dp,
+        shadowElevation = 12.dp,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
+        modifier = Modifier.fillMaxWidth()
     ) {
+        NavigationBar(
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
+            modifier = Modifier.navigationBarsPadding()
+        ) {
         val items = listOf(
             Triple(CustomerTab.HOME, "الرئيسية", Icons.Rounded.Home),
             Triple(CustomerTab.CATEGORIES, "الأقسام", Icons.Rounded.GridView),
@@ -788,6 +897,7 @@ fun DreamCityBottomBar(
                 modifier = Modifier.testTag("nav_${tab.name.lowercase()}")
             )
         }
+        }
     }
 }
 
@@ -815,14 +925,24 @@ fun DishDetailDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp)
+                        .height(238.dp)
                 ) {
                     DishImage(
                         imagePath = item.imageUri,
                         category = item.category,
                         contentDescription = item.name,
+                        dishName = item.name,
                         iconSize = 72.dp,
                         modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                                )
+                            )
                     )
                     IconButton(
                         onClick = onDismiss,
@@ -912,13 +1032,16 @@ fun DishDetailDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Icon(
-                                        Icons.Rounded.LocalBar,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp)
+                                    DishImage(
+                                        imagePath = suggestedDrink.imageUri,
+                                        category = suggestedDrink.category,
+                                        contentDescription = suggestedDrink.name,
+                                        dishName = suggestedDrink.name,
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(12.dp))
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
                                     Column {
                                         Text(
                                             text = "يتنسّق مع: ${suggestedDrink.name}",

@@ -118,11 +118,17 @@ interface DriverDao {
     @Query("SELECT * FROM drivers ORDER BY id ASC")
     fun observeAll(): Flow<List<DriverEntity>>
 
+    @Query("SELECT * FROM drivers ORDER BY id ASC")
+    suspend fun getAll(): List<DriverEntity>
+
     @Query("SELECT COUNT(*) FROM drivers")
     suspend fun count(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(driver: DriverEntity)
+
+    @Update
+    suspend fun update(driver: DriverEntity)
 
     @Delete
     suspend fun delete(driver: DriverEntity)

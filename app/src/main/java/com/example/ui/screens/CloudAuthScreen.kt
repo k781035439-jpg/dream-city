@@ -157,7 +157,19 @@ fun launchInteractiveGoogleSignIn(
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val detail = e.message.orEmpty()
+            val looksLikeConfigError = listOf(
+                "28444", "12500", "Developer console", "developer error", "reauth",
+                "[10]", "[16]", "SHA", "not allowed", "unregistered", "configured",
+                "caller", "mismatch", "failed", "error"
+            ).any { detail.contains(it, ignoreCase = true) }
+            if (looksLikeConfigError) {
+                onAuthError(
+                    "يجب إضافة معرّف التطبيق (${context.packageName}) وبصمة SHA-1 الصحيحة في إعدادات Firebase.\nالتفاصيل: $detail"
+                )
+            } else {
+                onAuthCancelled()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

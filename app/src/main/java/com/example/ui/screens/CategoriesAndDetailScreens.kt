@@ -129,8 +129,8 @@ fun CategoryDetailScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(148.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .height(178.dp)
+                        .clip(RoundedCornerShape(26.dp))
                         .background(Brush.linearGradient(listOf(visual.startColor, visual.endColor)))
                 ) {
                     androidx.compose.foundation.Image(
@@ -144,7 +144,11 @@ fun CategoryDetailScreen(
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.80f))
+                                    colors = listOf(
+                                        Color.Black.copy(alpha = 0.28f),
+                                        Color.Black.copy(alpha = 0.45f),
+                                        Color.Black.copy(alpha = 0.88f)
+                                    )
                                 )
                             )
                     )
@@ -163,38 +167,47 @@ fun CategoryDetailScreen(
                                 onClick = onBack,
                                 modifier = Modifier.testTag("category_back_button")
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "رجوع",
-                                    tint = Color.White
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.48f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "رجوع",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                             Surface(
-                                color = Color.Black.copy(alpha = 0.4f),
+                                color = Color.Black.copy(alpha = 0.56f),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
                                 Text(
                                     text = "${items.size} صنف",
                                     style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
                                     color = Color(0xFFFFD88A),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = categoryName,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 6.dp)
-                        )
-                        Text(
-                            text = visual.subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.padding(horizontal = 6.dp)
-                        )
+                        Column(modifier = Modifier.padding(horizontal = 6.dp)) {
+                            Text(
+                                text = categoryName,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = visual.subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFFFFDF9B)
+                            )
+                        }
                     }
                 }
             }

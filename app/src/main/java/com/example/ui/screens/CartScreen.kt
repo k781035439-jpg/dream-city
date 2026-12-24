@@ -217,6 +217,16 @@ fun CartScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    com.example.ui.components.DishImage(
+                        imagePath = line.menuItem.imageUri,
+                        category = line.menuItem.category,
+                        contentDescription = line.menuItem.name,
+                        dishName = line.menuItem.name,
+                        modifier = Modifier
+                            .size(58.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = line.menuItem.name,
@@ -233,6 +243,7 @@ fun CartScreen(
                         Text(
                             text = FormatAndJson.formatPriceYr(line.lineTotal),
                             style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }

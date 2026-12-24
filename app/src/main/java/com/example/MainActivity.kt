@@ -146,7 +146,20 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
                 if (error is CancellationException && error.cause == null) throw error
             }
             .collect { cfg ->
-                if (cfg != null) cloudConfig = cfg
+                if (cfg != null) {
+                    cloudConfig = cfg
+                    vm.syncOffersFromCloud(cfg.offersJson, cfg.timeOffersJson)
+                }
+            }
+    }
+
+    LaunchedEffect(cloudRepo) {
+        cloudRepo.observeDrivers()
+            .catch { error ->
+                if (error is CancellationException && error.cause == null) throw error
+            }
+            .collect { cloudDrivers ->
+                vm.syncDriversFromCloud(cloudDrivers)
             }
     }
 
@@ -187,6 +200,7 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
     val categoriesWithCount by vm.categoriesWithCount.collectAsStateWithLifecycle()
     val popularItems by vm.popularItems.collectAsStateWithLifecycle()
     val offers by vm.offers.collectAsStateWithLifecycle()
+    val timeOffers by vm.timeOffers.collectAsStateWithLifecycle()
     val activeTimeOffers by vm.activeTimeOffers.collectAsStateWithLifecycle()
     val searchQuery by vm.searchQuery.collectAsStateWithLifecycle()
     val selectedTag by vm.selectedTag.collectAsStateWithLifecycle()
@@ -246,6 +260,7 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
                             settings = settings,
                             themeMode = themeMode,
                             offers = offers,
+                            timeOffers = timeOffers,
                             activeTimeOffers = activeTimeOffers,
                             popularItems = popularItems,
                             categoriesWithCount = categoriesWithCount,

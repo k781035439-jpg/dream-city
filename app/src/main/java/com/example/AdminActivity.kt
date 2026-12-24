@@ -192,6 +192,7 @@ private fun AdminSignedInContent(
     }
 
     LaunchedEffect(cloudRepo) {
+        var initialRequestsLoaded = false
         cloudRepo.observeAllStaffRequests()
             .catch { error ->
                 if (error is CancellationException && error.cause == null) throw error
@@ -199,7 +200,7 @@ private fun AdminSignedInContent(
             }
             .collect { list ->
                 val newPending = list.count { it.status == "pending" }
-                if (newPending > prevPendingCount) {
+                if (initialRequestsLoaded && newPending > prevPendingCount) {
                     AlertNotifier.postNotification(
                         context = context,
                         notificationId = 9100,
@@ -209,8 +210,19 @@ private fun AdminSignedInContent(
                         soundEnabled = settings.soundAlertsEnabled
                     )
                 }
+                initialRequestsLoaded = true
                 prevPendingCount = newPending
                 accessRequests = list
+            }
+    }
+
+    LaunchedEffect(cloudRepo) {
+        cloudRepo.observeDrivers()
+            .catch { error ->
+                if (error is CancellationException && error.cause == null) throw error
+            }
+            .collect { cloudDrivers ->
+                vm.syncDriversFromCloud(cloudDrivers)
             }
     }
 
@@ -223,6 +235,7 @@ private fun AdminSignedInContent(
                 vm.syncCloudOrders(
                     cloudOrders = cloudOrders,
                     notifyOnNew = true,
+                    notifyOnStageChange = false,
                     openAdminApp = true
                 )
             }
@@ -319,7 +332,9 @@ private fun AdminSignedInContent(
                                         customerClosedMessage = updated.customerClosedMessage,
                                         staffAppEnabled = updated.staffAppEnabled,
                                         soundAlertsEnabled = updated.soundAlertsEnabled,
-                                        menuWebUrl = webUrl
+                                        menuWebUrl = webUrl,
+                                        offersJson = updated.offersJson,
+                                        timeOffersJson = updated.timeOffersJson
                                     )
                                 )
                                 res.onSuccess {
@@ -333,6 +348,11 @@ private fun AdminSignedInContent(
                             scope.launch {
                                 val res = cloudRepo.adminUpdateStaffStatus(uid, status, role)
                                 res.onSuccess {
+                                    val req = accessRequests.firstOrNull { it.uid == uid }
+                                    val effectiveRole = role ?: req?.role
+                                    if (status == "approved" && effectiveRole == "driver" && req != null) {
+                                        cloudRepo.upsertCloudDriver(req.staffName, req.phone)
+                                    }
                                     snackbarHostState.showSnackbar("تم تحديث صلاحية الموظف فوراً أونلاين")
                                 }.onFailure { err ->
                                     snackbarHostState.showSnackbar(err.localizedMessage ?: "تعذر تحديث الصلاحية")
@@ -361,8 +381,52 @@ private fun AdminSignedInContent(
                         onDeleteItem = vm::deleteMenuItem,
                         onRenameCategory = vm::renameCategory,
                         onBulkAdjustPrices = vm::bulkAdjustPrices,
-                        onSaveOffers = vm::saveOffers,
-                        onSaveTimeOffers = vm::saveTimeOffers,
+                        onSaveOffers = { newOffers ->
+                            vm.saveOffers(newOffers)
+                            val serialized = com.example.util.FormatAndJson.serializeOffers(newOffers)
+                            scope.launch {
+                                cloudRepo.saveConfig(
+                                    CloudRestaurantConfig(
+                                        restaurantName = settings.restaurantName,
+                                        tagline = settings.tagline,
+                                        whatsappNumber = settings.whatsappNumber,
+                                        deliveryFee = settings.defaultDeliveryFee.toLong(),
+                                        deliveryOnly = settings.deliveryOnly,
+                                        deliveryEnabled = settings.deliveryEnabled,
+                                        customerAppEnabled = settings.customerAppEnabled,
+                                        customerClosedMessage = settings.customerClosedMessage,
+                                        staffAppEnabled = settings.staffAppEnabled,
+                                        soundAlertsEnabled = settings.soundAlertsEnabled,
+                                        menuWebUrl = cloudConfig?.menuWebUrl ?: DEFAULT_WEB_MENU_URL,
+                                        offersJson = serialized,
+                                        timeOffersJson = settings.timeOffersJson
+                                    )
+                                )
+                            }
+                        },
+                        onSaveTimeOffers = { newTimeOffers ->
+                            vm.saveTimeOffers(newTimeOffers)
+                            val serialized = com.example.util.FormatAndJson.serializeTimeOffers(newTimeOffers)
+                            scope.launch {
+                                cloudRepo.saveConfig(
+                                    CloudRestaurantConfig(
+                                        restaurantName = settings.restaurantName,
+                                        tagline = settings.tagline,
+                                        whatsappNumber = settings.whatsappNumber,
+                                        deliveryFee = settings.defaultDeliveryFee.toLong(),
+                                        deliveryOnly = settings.deliveryOnly,
+                                        deliveryEnabled = settings.deliveryEnabled,
+                                        customerAppEnabled = settings.customerAppEnabled,
+                                        customerClosedMessage = settings.customerClosedMessage,
+                                        staffAppEnabled = settings.staffAppEnabled,
+                                        soundAlertsEnabled = settings.soundAlertsEnabled,
+                                        menuWebUrl = cloudConfig?.menuWebUrl ?: DEFAULT_WEB_MENU_URL,
+                                        offersJson = settings.offersJson,
+                                        timeOffersJson = serialized
+                                    )
+                                )
+                            }
+                        },
                         onDeleteOrder = { oid ->
                             vm.deleteOrder(oid)
                             scope.launch { cloudRepo.deleteCloudOrder(oid) }
@@ -396,7 +460,9 @@ private fun AdminSignedInContent(
                                         customerClosedMessage = updated.customerClosedMessage,
                                         staffAppEnabled = updated.staffAppEnabled,
                                         soundAlertsEnabled = updated.soundAlertsEnabled,
-                                        menuWebUrl = cloudConfig?.menuWebUrl ?: DEFAULT_WEB_MENU_URL
+                                        menuWebUrl = cloudConfig?.menuWebUrl ?: DEFAULT_WEB_MENU_URL,
+                                        offersJson = updated.offersJson,
+                                        timeOffersJson = updated.timeOffersJson
                                     )
                                 )
                                 if (updated.recoveryEmail.isNotBlank()) {
@@ -404,8 +470,23 @@ private fun AdminSignedInContent(
                                 }
                             }
                         },
-                        onAddDriver = vm::addDriver,
-                        onDeleteDriver = vm::deleteDriver
+                        onAddDriver = { name, pin, phone ->
+                            vm.addDriver(name, pin, phone)
+                            scope.launch {
+                                val res = cloudRepo.upsertCloudDriver(name, phone)
+                                res.onSuccess {
+                                    snackbarHostState.showSnackbar("تم نشر السائق أونلاين للمحاسب والزبون")
+                                }.onFailure { err ->
+                                    snackbarHostState.showSnackbar(err.localizedMessage ?: "تعذر مزامنة السائق")
+                                }
+                            }
+                        },
+                        onDeleteDriver = { drv ->
+                            vm.deleteDriver(drv)
+                            scope.launch {
+                                cloudRepo.deleteCloudDriver(drv.name)
+                            }
+                        }
                     )
                 }
             }

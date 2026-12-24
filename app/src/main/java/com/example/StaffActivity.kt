@@ -164,13 +164,14 @@ private fun StaffSignedInContent(
     }
 
     LaunchedEffect(cloudRepo) {
+        var initialReqLoaded = false
         cloudRepo.observeMyStaffRequest()
             .catch { error ->
                 if (error is CancellationException && error.cause == null) throw error
             }
             .collect { req ->
                 val newStatus = req?.status
-                if (lastStatus != null && lastStatus != newStatus && newStatus != null) {
+                if (initialReqLoaded && lastStatus != newStatus && newStatus != null) {
                     val msg = when (newStatus) {
                         "approved" -> "تمت موافقة الإدارة! مرحباً بك."
                         "revoked" -> "تم إيقاف صلاحيتك من الإدارة."
@@ -187,8 +188,19 @@ private fun StaffSignedInContent(
                     )
                     snackbarHostState.showSnackbar(msg)
                 }
+                initialReqLoaded = true
                 lastStatus = newStatus
                 myRequest = req
+            }
+    }
+
+    LaunchedEffect(cloudRepo) {
+        cloudRepo.observeDrivers()
+            .catch { error ->
+                if (error is CancellationException && error.cause == null) throw error
+            }
+            .collect { cloudDrivers ->
+                vm.syncDriversFromCloud(cloudDrivers)
             }
     }
 
@@ -203,6 +215,7 @@ private fun StaffSignedInContent(
                 vm.syncCloudOrders(
                     cloudOrders = cloudOrders,
                     notifyOnNew = true,
+                    notifyOnStageChange = false,
                     openStaffApp = true
                 )
             }
@@ -274,7 +287,7 @@ private fun StaffSignedInContent(
                         onLogin = { _, _ -> true },
                         onLogout = ::handleSignOut,
                         onTestSound = vm::testAlertSound,
-                        onBack = ::handleSignOut,
+                        onBack = { (context as? StaffActivity)?.finish() },
                         onReadLocation = { vm.readLastKnownLocation(context) },
                         onShareDriverLocation = vm::updateDriverLocation,
                         onAckOrder = { oid, drv ->
@@ -310,7 +323,7 @@ private fun StaffSignedInContent(
                     KitchenScreen(
                         orders = orders,
                         kitchenMessages = kitchenMessages,
-                        onBack = ::handleSignOut,
+                        onBack = { (context as? StaffActivity)?.finish() },
                         onLogout = ::handleSignOut,
                         onTestSound = vm::testAlertSound,
                         onUpdateStage = { oid, stage ->
@@ -349,7 +362,7 @@ private fun StaffSignedInContent(
                                     orders = orders,
                                     allMessages = allOrderMessages,
                                     drivers = drivers,
-                                    onBack = ::handleSignOut,
+                                    onBack = { (context as? StaffActivity)?.finish() },
                                     onLogout = ::handleSignOut,
                                     onTestSound = vm::testAlertSound,
                                     onTransfer = { oid, drv, invoice, fee, onRes ->
