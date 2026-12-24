@@ -588,8 +588,15 @@ private fun ChatChannelCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
+                                val roleLbl = senderLabel[msg.sender] ?: msg.sender
+                                val displaySender = when {
+                                    msg.sender == "customer" -> "أنت"
+                                    msg.sender == "system" -> "•"
+                                    msg.senderName.isNotBlank() -> "${msg.senderName} ($roleLbl)"
+                                    else -> roleLbl
+                                }
                                 Text(
-                                    text = senderLabel[msg.sender] ?: msg.sender,
+                                    text = displaySender,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary

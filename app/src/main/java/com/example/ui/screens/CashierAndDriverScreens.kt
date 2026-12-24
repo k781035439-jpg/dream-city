@@ -1135,8 +1135,14 @@ private fun StaffQuickChatBox(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                val roleLbl = labelMap[m.sender] ?: m.sender
+                                val displaySender = when {
+                                    m.sender == "system" -> "•"
+                                    m.senderName.isNotBlank() -> "${m.senderName} ($roleLbl)"
+                                    else -> roleLbl
+                                }
                                 Text(
-                                    text = labelMap[m.sender] ?: m.sender,
+                                    text = displaySender,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = badgeColor

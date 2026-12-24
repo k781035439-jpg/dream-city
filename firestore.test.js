@@ -371,19 +371,20 @@ test("Order messages: owner and approved staff chat; others and spoofed senderUi
     });
   });
 
-  // Customer sends valid message
+  // Customer sends valid message with senderName
   await assertSucceeds(
     custDb.collection("orders").doc("ord_chat").collection("messages").doc("msg_1").set({
       orderId: "ord_chat",
       channel: "cc",
       sender: "customer",
       senderUid: CUSTOMER_UID,
+      senderName: "محمد",
       text: "كم باقي على الطلب؟",
       createdAt: pastDate(4000),
     })
   );
 
-  // Approved staff reads and replies
+  // Approved staff reads and replies with senderName
   await assertSucceeds(
     driverDb.collection("orders").doc("ord_chat").collection("messages").get()
   );
@@ -393,8 +394,22 @@ test("Order messages: owner and approved staff chat; others and spoofed senderUi
       channel: "cd",
       sender: "driver",
       senderUid: DRIVER_UID,
+      senderName: "خالد",
       text: "أنا قريب منك",
       createdAt: pastDate(2000),
+    })
+  );
+
+  // Oversized senderName rejected
+  await assertFails(
+    driverDb.collection("orders").doc("ord_chat").collection("messages").doc("msg_long_name").set({
+      orderId: "ord_chat",
+      channel: "cd",
+      sender: "driver",
+      senderUid: DRIVER_UID,
+      senderName: "أ".repeat(81),
+      text: "اختبار اسم طويل",
+      createdAt: pastDate(1500),
     })
   );
 
@@ -405,6 +420,7 @@ test("Order messages: owner and approved staff chat; others and spoofed senderUi
       channel: "cc",
       sender: "cashier",
       senderUid: DRIVER_UID,
+      senderName: "مزيف",
       text: "مزيف",
       createdAt: pastDate(1000),
     })

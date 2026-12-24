@@ -422,7 +422,8 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
         sender: String,
         channel: String,
         text: String,
-        explicitId: Long = 0L
+        explicitId: Long = 0L,
+        senderName: String = ""
     ) {
         val trimmed = text.trim().take(1000)
         if (trimmed.isEmpty()) return
@@ -431,6 +432,7 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
                 id = explicitId,
                 orderId = orderId,
                 sender = sender,
+                senderName = senderName.trim().take(80),
                 channel = channel,
                 text = trimmed
             )
@@ -449,12 +451,15 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
                         id = localId,
                         orderId = c.orderId,
                         sender = c.sender.ifBlank { "customer" },
+                        senderName = c.senderName.trim(),
                         channel = c.channel.ifBlank { "cc" },
                         text = c.text,
                         createdAt = c.createdAt?.toDate()?.time ?: System.currentTimeMillis()
                     )
                 )
                 added.add(c)
+            } else if (c.senderName.isNotBlank() && existing.senderName.isBlank()) {
+                db.orderMessageDao().insert(existing.copy(senderName = c.senderName.trim()))
             }
         }
         return added
@@ -468,11 +473,15 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
         db.kitchenMessageDao().insert(KitchenMessageEntity(id = explicitId, tableNumber = t, text = m))
     }
 
-    suspend fun replyKitchenMessage(message: KitchenMessageEntity, replyText: String) {
+    suspend fun replyKitchenMessage(message: KitchenMessageEntity, replyText: String, repliedBy: String = "") {
         val r = replyText.trim().take(1000)
         if (r.isEmpty()) return
         db.kitchenMessageDao().update(
-            message.copy(reply = r, repliedAt = System.currentTimeMillis())
+            message.copy(
+                reply = r,
+                repliedBy = repliedBy.trim().take(80),
+                repliedAt = System.currentTimeMillis()
+            )
         )
     }
 
@@ -494,6 +503,7 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
                         tableNumber = c.tableNumber,
                         text = c.text,
                         reply = c.reply,
+                        repliedBy = c.repliedBy.trim(),
                         createdAt = createdMs,
                         repliedAt = if (c.reply.isNotBlank()) updatedMs else 0L
                     )
@@ -503,6 +513,7 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
                 db.kitchenMessageDao().update(
                     existing.copy(
                         reply = c.reply,
+                        repliedBy = c.repliedBy.trim().ifBlank { existing.repliedBy },
                         repliedAt = updatedMs
                     )
                 )

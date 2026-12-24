@@ -22,7 +22,7 @@ import org.json.JSONObject
         AppSettingsEntity::class,
         StaffAccessRequestEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class DreamCityDatabase : RoomDatabase() {
@@ -184,13 +184,20 @@ abstract class DreamCityDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE order_messages ADD COLUMN senderName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE kitchen_messages ADD COLUMN repliedBy TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): DreamCityDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     DreamCityDatabase::class.java,
                     "dream_city_db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
         }
     }

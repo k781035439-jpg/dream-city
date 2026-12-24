@@ -90,6 +90,7 @@ data class CloudOrderMessage(
     val channel: String = "cc", // cc, cd, dc
     val sender: String = "customer", // customer, cashier, driver, system
     val senderUid: String = "",
+    val senderName: String = "",
     val text: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null
 )

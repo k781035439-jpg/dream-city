@@ -492,7 +492,7 @@ fun SplashScreenOverlay(
                         .scale(scale.value)
                         .clip(CircleShape)
                         .background(Color(0xFF0F1D17))
-                        .border(4.dp, Color(0xFFFFB74D), CircleShape),
+                        .border(4.dp, Color(0xFFF44C12), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -506,7 +506,7 @@ fun SplashScreenOverlay(
                 Text(
                     text = if (isStaffMode) "بوابة إدارة $restaurantName" else "أهلاً وسهلاً بكم في",
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color(0xFFFFF8ED).copy(alpha = 0.9f),
+                    color = Color(0xFFFFF8F0).copy(alpha = 0.92f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.alpha(alpha.value)
                 )
@@ -515,7 +515,7 @@ fun SplashScreenOverlay(
                     Text(
                         text = restaurantName,
                         style = MaterialTheme.typography.displayLarge,
-                        color = Color(0xFFFFC04D),
+                        color = Color(0xFFFF7844),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.alpha(alpha.value)
                     )
@@ -1335,7 +1335,7 @@ fun TableChatDialog(
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(
-                                                text = "رد الكاشير: ${msg.reply}",
+                                                text = "رد ${msg.repliedBy.ifBlank { "الكاشير" }}: ${msg.reply}",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = StatusSuccess,
                                                 modifier = Modifier.padding(8.dp)

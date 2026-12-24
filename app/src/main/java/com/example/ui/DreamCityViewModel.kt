@@ -374,10 +374,11 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         sender: String,
         channel: String,
         text: String,
-        explicitId: Long = 0L
+        explicitId: Long = 0L,
+        senderName: String = ""
     ) {
         viewModelScope.launch {
-            repo.sendOrderMessage(orderId, sender, channel, text, explicitId)
+            repo.sendOrderMessage(orderId, sender, channel, text, explicitId, senderName)
             _toastMessage.emit("تم إرسال رسالتك")
         }
     }
@@ -394,9 +395,9 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun replyKitchenMessage(message: KitchenMessageEntity, reply: String) {
+    fun replyKitchenMessage(message: KitchenMessageEntity, reply: String, repliedBy: String = "") {
         viewModelScope.launch {
-            repo.replyKitchenMessage(message, reply)
+            repo.replyKitchenMessage(message, reply, repliedBy)
             _toastMessage.emit("تم إرسال الرد للطاولة")
         }
     }
@@ -612,31 +613,50 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         viewModelScope.launch {
             val added = repo.upsertOrderMessagesFromCloud(cloudMessages)
-            if (initialOrderMsgsDone && added.isNotEmpty()) {
-                val remote = added.filter { it.senderUid != myUid && it.sender != "system" }
-                if (remote.isNotEmpty()) {
-                    val last = remote.last()
-                    val senderLabel = when (last.sender) {
-                        "customer" -> "رسالة من الزبون"
-                        "cashier" -> "رسالة من المحاسب"
-                        "driver" -> "رسالة من السائق"
-                        else -> "رسالة جديدة"
-                    }
-                    AlertNotifier.postNotification(
-                        context = appCtx,
-                        notificationId = notifSeq++,
-                        title = senderLabel,
-                        body = last.text.take(120),
-                        isMessage = true,
-                        openStaffApp = openStaffApp,
-                        openAdminApp = openAdminApp,
-                        soundEnabled = settings.value.soundAlertsEnabled
-                    )
+            val remote = added.filter {
+                it.senderUid != myUid &&
+                    it.sender != "system" &&
+                    !(it.channel == "dc" && !openStaffApp && !openAdminApp)
+            }
+            val now = System.currentTimeMillis()
+            val shouldAlert = remote.filter { m ->
+                initialOrderMsgsDone || ((now - (m.createdAt?.toDate()?.time ?: now)) in -10_000L..120_000L)
+            }
+            if (shouldAlert.isNotEmpty()) {
+                val last = shouldAlert.last()
+                val matchedOrder = orders.value.firstOrNull { it.id == last.orderId }
+                val roleName = when (last.sender) {
+                    "customer" -> "الزبون"
+                    "cashier" -> "المحاسب"
+                    "driver" -> "السائق"
+                    else -> ""
                 }
+                val resolvedName = last.senderName.trim().ifBlank {
+                    when (last.sender) {
+                        "customer" -> matchedOrder?.customerName.orEmpty().trim()
+                        "driver" -> matchedOrder?.driverName.orEmpty().trim()
+                        else -> ""
+                    }
+                }
+                val senderTitle = when {
+                    resolvedName.isNotBlank() && roleName.isNotBlank() -> "رسالة من $resolvedName ($roleName)"
+                    resolvedName.isNotBlank() -> "رسالة من $resolvedName"
+                    roleName.isNotBlank() -> "رسالة من $roleName"
+                    else -> "رسالة جديدة"
+                }
+                AlertNotifier.postNotification(
+                    context = appCtx,
+                    notificationId = notifSeq++,
+                    title = senderTitle,
+                    body = last.text.take(120),
+                    isMessage = true,
+                    openStaffApp = openStaffApp,
+                    openAdminApp = openAdminApp,
+                    soundEnabled = settings.value.soundAlertsEnabled
+                )
+                _toastMessage.emit("$senderTitle: ${last.text.take(60)}")
             }
-            if (cloudMessages.isNotEmpty()) {
-                initialOrderMsgsDone = true
-            }
+            initialOrderMsgsDone = true
         }
     }
 
@@ -656,28 +676,33 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
             if (initialTableMsgsDone) {
                 if (isStaffOrAdmin && added.isNotEmpty()) {
                     val last = added.first()
+                    val title = "رسالة جديدة من طاولة ${last.tableNumber}"
                     AlertNotifier.postNotification(
                         context = appCtx,
                         notificationId = notifSeq++,
-                        title = "رسالة جديدة من طاولة ${last.tableNumber}",
+                        title = title,
                         body = last.text.take(120),
                         isMessage = true,
                         openStaffApp = openStaffApp,
                         openAdminApp = openAdminApp,
                         soundEnabled = settings.value.soundAlertsEnabled
                     )
+                    _toastMessage.emit("$title: ${last.text.take(60)}")
                 } else if (!isStaffOrAdmin && replied.isNotEmpty()) {
                     val last = replied.first()
+                    val replier = last.repliedBy.trim().ifBlank { "الكاشير" }
+                    val title = "رد من $replier • طاولة ${last.tableNumber}"
                     AlertNotifier.postNotification(
                         context = appCtx,
                         notificationId = notifSeq++,
-                        title = "رد الكاشير على طاولة ${last.tableNumber}",
+                        title = title,
                         body = last.reply.take(120),
                         isMessage = true,
                         openStaffApp = false,
                         openAdminApp = false,
                         soundEnabled = settings.value.soundAlertsEnabled
                     )
+                    _toastMessage.emit("$title: ${last.reply.take(60)}")
                 }
             }
             initialTableMsgsDone = true

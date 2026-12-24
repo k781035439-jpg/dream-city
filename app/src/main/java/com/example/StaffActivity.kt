@@ -206,6 +206,7 @@ private fun StaffSignedInContent(
     }
 
     val isApproved = myRequest?.status == "approved"
+    var confirmedCloudOrderIds by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(cloudRepo, isApproved) {
         if (!isApproved) return@LaunchedEffect
         cloudRepo.observeAllOrders()
@@ -213,6 +214,9 @@ private fun StaffSignedInContent(
                 if (error is CancellationException && error.cause == null) throw error
             }
             .collect { cloudOrders ->
+                confirmedCloudOrderIds = cloudOrders.mapNotNull { o ->
+                    o.id.ifBlank { o.orderCode }.takeIf { it.isNotBlank() }
+                }.sorted().take(25)
                 vm.syncCloudOrders(
                     cloudOrders = cloudOrders,
                     notifyOnNew = true,
@@ -230,12 +234,9 @@ private fun StaffSignedInContent(
     val localSettings by vm.settings.collectAsStateWithLifecycle()
     var cashierSubTab by remember { mutableStateOf("delivery") }
 
-    val watchedOrderIds = remember(orders) {
-        orders.map { it.id }.sorted().take(25)
-    }
-    LaunchedEffect(cloudRepo, isApproved, watchedOrderIds) {
-        if (!isApproved || watchedOrderIds.isEmpty()) return@LaunchedEffect
-        cloudRepo.observeOrderMessagesForOrders(watchedOrderIds)
+    LaunchedEffect(cloudRepo, isApproved, confirmedCloudOrderIds) {
+        if (!isApproved || confirmedCloudOrderIds.isEmpty()) return@LaunchedEffect
+        cloudRepo.observeOrderMessagesForOrders(confirmedCloudOrderIds)
             .catch { error ->
                 if (error is CancellationException && error.cause == null) throw error
             }
@@ -363,9 +364,10 @@ private fun StaffSignedInContent(
                         },
                         onSendMessage = { oid, ch, txt ->
                             val docId = cloudRepo.newMessageDocId("d")
-                            vm.sendOrderMessage(oid, "driver", ch, txt, stableCloudLongId(docId))
+                            val driverName = myRequest?.staffName.orEmpty().trim().ifBlank { "السائق" }
+                            vm.sendOrderMessage(oid, "driver", ch, txt, stableCloudLongId(docId), driverName)
                             scope.launch {
-                                cloudRepo.sendCloudOrderMessage(oid, "driver", ch, txt, docId)
+                                cloudRepo.sendCloudOrderMessage(oid, "driver", ch, txt, docId, driverName)
                             }
                         }
                     )
@@ -384,13 +386,14 @@ private fun StaffSignedInContent(
                         },
                         onClearClosed = vm::clearClosedOrders,
                         onReplyMessage = { msg, reply ->
-                            vm.replyKitchenMessage(msg, reply)
+                            val replier = myRequest?.staffName.orEmpty().trim().ifBlank { "المطبخ" }
+                            vm.replyKitchenMessage(msg, reply, replier)
                             scope.launch {
                                 vm.resolveTableMsgDocId(msg.id)?.let { docId ->
                                     cloudRepo.replyCloudTableMessage(
                                         msgDocId = docId,
                                         reply = reply,
-                                        repliedBy = myRequest?.staffName ?: "المطبخ"
+                                        repliedBy = replier
                                     )
                                 }
                             }
@@ -455,9 +458,10 @@ private fun StaffSignedInContent(
                                     onRecordReceipt = vm::recordCashierReceipt,
                                     onSendMessage = { oid, ch, txt ->
                                         val docId = cloudRepo.newMessageDocId("k")
-                                        vm.sendOrderMessage(oid, "cashier", ch, txt, stableCloudLongId(docId))
+                                        val cashierName = myRequest?.staffName.orEmpty().trim().ifBlank { "المحاسب" }
+                                        vm.sendOrderMessage(oid, "cashier", ch, txt, stableCloudLongId(docId), cashierName)
                                         scope.launch {
-                                            cloudRepo.sendCloudOrderMessage(oid, "cashier", ch, txt, docId)
+                                            cloudRepo.sendCloudOrderMessage(oid, "cashier", ch, txt, docId, cashierName)
                                         }
                                     }
                                 )
@@ -474,13 +478,14 @@ private fun StaffSignedInContent(
                                     },
                                     onClearClosed = vm::clearClosedOrders,
                                     onReplyMessage = { msg, reply ->
-                                        vm.replyKitchenMessage(msg, reply)
+                                        val replier = myRequest?.staffName.orEmpty().trim().ifBlank { "الكاشير" }
+                                        vm.replyKitchenMessage(msg, reply, replier)
                                         scope.launch {
                                             vm.resolveTableMsgDocId(msg.id)?.let { docId ->
                                                 cloudRepo.replyCloudTableMessage(
                                                     msgDocId = docId,
                                                     reply = reply,
-                                                    repliedBy = myRequest?.staffName ?: "الكاشير"
+                                                    repliedBy = replier
                                                 )
                                             }
                                         }

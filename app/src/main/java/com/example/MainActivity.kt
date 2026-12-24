@@ -164,12 +164,17 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
             }
     }
 
+    var confirmedCloudOrderIds by remember { mutableStateOf<List<String>>(emptyList()) }
+
     LaunchedEffect(cloudRepo) {
         cloudRepo.observeCustomerOrders()
             .catch { error ->
                 if (error is CancellationException && error.cause == null) throw error
             }
             .collect { cloudOrders ->
+                confirmedCloudOrderIds = cloudOrders.mapNotNull { o ->
+                    o.id.ifBlank { o.orderCode }.takeIf { it.isNotBlank() }
+                }.sorted().take(25)
                 vm.syncCloudOrders(
                     cloudOrders = cloudOrders,
                     notifyOnNew = false,
@@ -218,12 +223,9 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
     val drivers by vm.drivers.collectAsStateWithLifecycle()
     val smartResult by vm.smartResult.collectAsStateWithLifecycle()
 
-    val watchedOrderIds = remember(orders) {
-        orders.map { it.id }.sorted().take(25)
-    }
-    LaunchedEffect(cloudRepo, watchedOrderIds) {
-        if (watchedOrderIds.isEmpty()) return@LaunchedEffect
-        cloudRepo.observeOrderMessagesForOrders(watchedOrderIds)
+    LaunchedEffect(cloudRepo, confirmedCloudOrderIds) {
+        if (confirmedCloudOrderIds.isEmpty()) return@LaunchedEffect
+        cloudRepo.observeOrderMessagesForOrders(confirmedCloudOrderIds)
             .catch { error ->
                 if (error is CancellationException && error.cause == null) throw error
             }
@@ -396,9 +398,12 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
                         onBack = vm::popBack,
                         onSendMessage = { ch, txt ->
                             val docId = cloudRepo.newMessageDocId("c")
-                            vm.sendOrderMessage(dest.orderId, "customer", ch, txt, stableCloudLongId(docId))
+                            val senderName = order?.customerName.orEmpty().trim()
+                                .ifBlank { Firebase.auth.currentUser?.displayName.orEmpty().trim() }
+                                .ifBlank { "الزبون" }
+                            vm.sendOrderMessage(dest.orderId, "customer", ch, txt, stableCloudLongId(docId), senderName)
                             scope.launch {
-                                cloudRepo.sendCloudOrderMessage(dest.orderId, "customer", ch, txt, docId)
+                                cloudRepo.sendCloudOrderMessage(dest.orderId, "customer", ch, txt, docId, senderName)
                             }
                         }
                     )

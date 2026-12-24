@@ -10,6 +10,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
@@ -461,6 +463,16 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     ).sortedBy { it.createdAt?.toDate()?.time ?: 0L }
                 }
+                .retryWhen { error, attempt ->
+                    val fsError = unwrapFirestoreError(error)
+                    if (fsError == null && error is CancellationException) return@retryWhen false
+                    if (auth.currentUser?.uid == uid && attempt < 6L) {
+                        delay(1_500L)
+                        true
+                    } else {
+                        false
+                    }
+                }
                 .catch { error ->
                     val fsError = unwrapFirestoreError(error)
                     if (fsError == null && error is CancellationException) throw error
@@ -486,7 +498,8 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
         sender: String,
         channel: String,
         text: String,
-        docId: String = newMessageDocId("m")
+        docId: String = newMessageDocId("m"),
+        senderName: String = ""
     ): Result<String> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("يجب تسجيل الدخول أولاً"))
         val safeOrderId = orderDocId(orderId)
@@ -496,9 +509,10 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
         }
         val safeChannel = if (channel in listOf("cc", "cd", "dc")) channel else "cc"
         val safeSender = if (sender in listOf("customer", "cashier", "driver", "system")) sender else "customer"
+        val cleanSenderName = senderName.trim().take(80)
         val path = "orders/$safeOrderId/messages/$docId"
         return try {
-            val payload = mapOf(
+            val payload = mutableMapOf<String, Any>(
                 "orderId" to safeOrderId,
                 "channel" to safeChannel,
                 "sender" to safeSender,
@@ -506,6 +520,9 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
                 "text" to cleanText,
                 "createdAt" to FieldValue.serverTimestamp()
             )
+            if (cleanSenderName.isNotEmpty()) {
+                payload["senderName"] = cleanSenderName
+            }
             db.collection("orders").document(safeOrderId)
                 .collection("messages").document(docId)
                 .set(payload).await()

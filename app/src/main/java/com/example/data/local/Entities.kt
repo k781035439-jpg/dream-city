@@ -60,6 +60,7 @@ data class OrderMessageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val orderId: String,
     val sender: String, // "customer", "cashier", "driver", "system"
+    val senderName: String = "",
     val channel: String, // "cc", "cd", "dc"
     val text: String,
     val createdAt: Long = System.currentTimeMillis()
@@ -71,6 +72,7 @@ data class KitchenMessageEntity(
     val tableNumber: String,
     val text: String,
     val reply: String = "",
+    val repliedBy: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val repliedAt: Long = 0L
 )
