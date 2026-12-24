@@ -41,6 +41,16 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/staffRequests/$(request.auth.uid)).data.status == 'approved';
     }
 
+    function isOrderOwnerOrStaff(orderId) {
+      return isAdmin()
+        || isApprovedStaff()
+        || (
+          isSignedIn()
+          && exists(/databases/$(database)/documents/orders/$(orderId))
+          && get(/databases/$(database)/documents/orders/$(orderId)).data.customerUid == request.auth.uid
+        );
+    }
+
     function isValidTimestamp(ts) {
       return ts is timestamp && ts <= request.time;
     }
@@ -72,10 +82,13 @@ service cloud.firestore {
 
     function isValidDriver(data) {
       return data.keys().hasAll(['name', 'active', 'updatedAt'])
-        && data.keys().hasOnly(['name', 'phone', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'phone', 'active', 'lat', 'lng', 'locationUpdatedAt', 'updatedAt'])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
         && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
         && data.active is bool
+        && (!('lat' in data) || data.lat == null || (data.lat is number && data.lat >= -90 && data.lat <= 90))
+        && (!('lng' in data) || data.lng == null || (data.lng is number && data.lng >= -180 && data.lng <= 180))
+        && (!('locationUpdatedAt' in data) || data.locationUpdatedAt == null || isValidTimestamp(data.locationUpdatedAt))
         && isValidTimestamp(data.updatedAt);
     }
 
@@ -115,8 +128,9 @@ service cloud.firestore {
       return data.keys().hasAll(['customerUid', 'orderCode', 'type', 'itemsSummary', 'subtotal', 'deliveryFee', 'total', 'stage', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'customerUid', 'orderCode', 'type', 'tableNumber', 'customerName',
-          'customerPhone', 'address', 'lat', 'lng', 'itemsSummary',
-          'subtotal', 'deliveryFee', 'total', 'stage',
+          'customerPhone', 'address', 'lat', 'lng',
+          'driverLat', 'driverLng', 'driverLocationUpdatedAt',
+          'itemsSummary', 'subtotal', 'deliveryFee', 'total', 'stage',
           'assignedDriverUid', 'assignedDriverName', 'createdAt', 'updatedAt'
         ])
         && data.customerUid is string && data.customerUid.size() >= 1 && data.customerUid.size() <= 128
@@ -126,8 +140,11 @@ service cloud.firestore {
         && (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 100))
         && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 30))
         && (!('address' in data) || (data.address is string && data.address.size() <= 300))
-        && (!('lat' in data) || data.lat == null || data.lat is number)
-        && (!('lng' in data) || data.lng == null || data.lng is number)
+        && (!('lat' in data) || data.lat == null || (data.lat is number && data.lat >= -90 && data.lat <= 90))
+        && (!('lng' in data) || data.lng == null || (data.lng is number && data.lng >= -180 && data.lng <= 180))
+        && (!('driverLat' in data) || data.driverLat == null || (data.driverLat is number && data.driverLat >= -90 && data.driverLat <= 90))
+        && (!('driverLng' in data) || data.driverLng == null || (data.driverLng is number && data.driverLng >= -180 && data.driverLng <= 180))
+        && (!('driverLocationUpdatedAt' in data) || data.driverLocationUpdatedAt == null || isValidTimestamp(data.driverLocationUpdatedAt))
         && data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 2000
         && data.subtotal is int && data.subtotal >= 0 && data.subtotal <= 50000000
         && data.deliveryFee is int && data.deliveryFee >= 0 && data.deliveryFee <= 500000
@@ -135,6 +152,29 @@ service cloud.firestore {
         && data.stage in ['pending', 'preparing', 'ready', 'assigned', 'on_the_way', 'delivered', 'cancelled']
         && (!('assignedDriverUid' in data) || data.assignedDriverUid == null || (data.assignedDriverUid is string && data.assignedDriverUid.size() <= 128))
         && (!('assignedDriverName' in data) || data.assignedDriverName == null || (data.assignedDriverName is string && data.assignedDriverName.size() <= 80))
+        && data.createdAt is timestamp
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOrderMessage(data) {
+      return data.keys().hasAll(['orderId', 'channel', 'sender', 'senderUid', 'text', 'createdAt'])
+        && data.keys().hasOnly(['orderId', 'channel', 'sender', 'senderUid', 'text', 'createdAt'])
+        && data.orderId is string && isValidId(data.orderId)
+        && data.channel in ['cc', 'cd', 'dc']
+        && data.sender in ['customer', 'cashier', 'driver', 'system']
+        && data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTableMessage(data) {
+      return data.keys().hasAll(['customerUid', 'tableNumber', 'text', 'reply', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['customerUid', 'tableNumber', 'text', 'reply', 'repliedBy', 'createdAt', 'updatedAt'])
+        && data.customerUid is string && data.customerUid.size() >= 1 && data.customerUid.size() <= 128
+        && data.tableNumber is string && data.tableNumber.size() >= 1 && data.tableNumber.size() <= 20
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && data.reply is string && data.reply.size() <= 1000
+        && (!('repliedBy' in data) || (data.repliedBy is string && data.repliedBy.size() <= 80))
         && data.createdAt is timestamp
         && isValidTimestamp(data.updatedAt);
     }
@@ -231,14 +271,61 @@ service cloud.firestore {
             && existing().stage != 'cancelled'
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'stage', 'assignedDriverUid', 'assignedDriverName',
+              'driverLat', 'driverLng', 'driverLocationUpdatedAt',
               'deliveryFee', 'total', 'updatedAt'
             ])
           )
         );
       allow delete: if isAdmin() && isValidId(orderId);
+
+      // 5b. Live order chat messages (Customer <-> Cashier, Customer <-> Driver, Driver <-> Cashier)
+      match /messages/{msgId} {
+        allow get, list: if isSignedIn() && isValidId(orderId) && isOrderOwnerOrStaff(orderId);
+        allow create: if isSignedIn()
+          && isValidId(orderId)
+          && isValidId(msgId)
+          && isOrderOwnerOrStaff(orderId)
+          && isValidOrderMessage(incoming())
+          && incoming().orderId == orderId
+          && incoming().senderUid == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
     }
 
-    // 6. Extra authorized admins
+    // 6. Table/Kitchen chat messages (Customer <-> Kitchen & Cashier)
+    match /tableMessages/{msgId} {
+      allow get: if isSignedIn() && isValidId(msgId) && (
+        existing().customerUid == request.auth.uid
+        || isAdmin()
+        || isApprovedStaff()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.customerUid == request.auth.uid
+        || isAdmin()
+        || isApprovedStaff()
+      );
+      allow create: if isSignedIn()
+        && isValidId(msgId)
+        && isValidTableMessage(incoming())
+        && incoming().customerUid == request.auth.uid
+        && incoming().reply == ''
+        && isValidTimestamp(incoming().createdAt);
+      allow update: if isSignedIn()
+        && isValidId(msgId)
+        && isValidTableMessage(incoming())
+        && incoming().customerUid == existing().customerUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (
+            isApprovedStaff()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reply', 'repliedBy', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(msgId);
+    }
+
+    // 7. Extra authorized admins
     match /admins/{uid} {
       allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
@@ -246,11 +333,18 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(uid);
     }
 
-    // 7. Public driver directory (no PINs/PII secrets; signed-in read, admin-only write)
+    // 8. Public driver directory + live fleet coordinates (no PINs/secrets)
     match /drivers/{driverId} {
       allow get: if isSignedIn() && isValidId(driverId);
       allow list: if isSignedIn();
-      allow create, update: if isAdmin() && isValidId(driverId) && isValidDriver(incoming());
+      allow create: if isAdmin() && isValidId(driverId) && isValidDriver(incoming());
+      allow update: if isSignedIn() && isValidId(driverId) && isValidDriver(incoming()) && (
+        isAdmin()
+        || (
+          isApprovedStaff()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['lat', 'lng', 'locationUpdatedAt', 'updatedAt'])
+        )
+      );
       allow delete: if isAdmin() && isValidId(driverId);
     }
   }

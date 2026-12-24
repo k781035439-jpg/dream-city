@@ -9,6 +9,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.cloud.CloudDriver
 import com.example.data.cloud.CloudOrder
+import com.example.data.cloud.CloudOrderMessage
+import com.example.data.cloud.CloudTableMessage
+import com.example.data.cloud.stableCloudLongId
 import com.example.data.local.AppSettingsEntity
 import com.example.data.local.DreamCityDatabase
 import com.example.data.local.DriverEntity
@@ -131,6 +134,12 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
 
     val drivers: StateFlow<List<DriverEntity>> = repo.drivers
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _cloudDrivers = MutableStateFlow<List<CloudDriver>>(emptyList())
+    val cloudDrivers: StateFlow<List<CloudDriver>> = _cloudDrivers.asStateFlow()
+
+    private val _tableMsgDocIds = MutableStateFlow<Map<Long, String>>(emptyMap())
+    fun resolveTableMsgDocId(localId: Long): String? = _tableMsgDocIds.value[localId]
 
     val accessRequests: StateFlow<List<StaffAccessRequestEntity>> = repo.staffAccessRequests
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -360,16 +369,27 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun sendOrderMessage(orderId: String, sender: String, channel: String, text: String) {
+    fun sendOrderMessage(
+        orderId: String,
+        sender: String,
+        channel: String,
+        text: String,
+        explicitId: Long = 0L
+    ) {
         viewModelScope.launch {
-            repo.sendOrderMessage(orderId, sender, channel, text)
+            repo.sendOrderMessage(orderId, sender, channel, text, explicitId)
             _toastMessage.emit("تم إرسال رسالتك")
         }
     }
 
-    fun sendKitchenMessage(tableNumber: String, text: String) {
+    fun sendKitchenMessage(tableNumber: String, text: String, cloudDocId: String? = null) {
         viewModelScope.launch {
-            repo.sendKitchenMessage(tableNumber, text)
+            val localId = if (!cloudDocId.isNullOrBlank()) {
+                val id = stableCloudLongId(cloudDocId)
+                _tableMsgDocIds.value = _tableMsgDocIds.value + (id to cloudDocId)
+                id
+            } else 0L
+            repo.sendKitchenMessage(tableNumber, text, localId)
             _toastMessage.emit("تم إرسال رسالتك إلى الكاشير")
         }
     }
@@ -581,7 +601,91 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private var initialOrderMsgsDone = false
+    private var initialTableMsgsDone = false
+
+    fun syncOrderMessagesFromCloud(
+        cloudMessages: List<CloudOrderMessage>,
+        myUid: String?,
+        openStaffApp: Boolean = false,
+        openAdminApp: Boolean = false
+    ) {
+        viewModelScope.launch {
+            val added = repo.upsertOrderMessagesFromCloud(cloudMessages)
+            if (initialOrderMsgsDone && added.isNotEmpty()) {
+                val remote = added.filter { it.senderUid != myUid && it.sender != "system" }
+                if (remote.isNotEmpty()) {
+                    val last = remote.last()
+                    val senderLabel = when (last.sender) {
+                        "customer" -> "رسالة من الزبون"
+                        "cashier" -> "رسالة من المحاسب"
+                        "driver" -> "رسالة من السائق"
+                        else -> "رسالة جديدة"
+                    }
+                    AlertNotifier.postNotification(
+                        context = appCtx,
+                        notificationId = notifSeq++,
+                        title = senderLabel,
+                        body = last.text.take(120),
+                        isMessage = true,
+                        openStaffApp = openStaffApp,
+                        openAdminApp = openAdminApp,
+                        soundEnabled = settings.value.soundAlertsEnabled
+                    )
+                }
+            }
+            if (cloudMessages.isNotEmpty()) {
+                initialOrderMsgsDone = true
+            }
+        }
+    }
+
+    fun syncTableMessagesFromCloud(
+        cloudMessages: List<CloudTableMessage>,
+        isStaffOrAdmin: Boolean,
+        openStaffApp: Boolean = false,
+        openAdminApp: Boolean = false
+    ) {
+        viewModelScope.launch {
+            val idMap = _tableMsgDocIds.value.toMutableMap()
+            cloudMessages.forEach { m ->
+                if (m.id.isNotBlank()) idMap[stableCloudLongId(m.id)] = m.id
+            }
+            _tableMsgDocIds.value = idMap
+            val (added, replied) = repo.upsertTableMessagesFromCloud(cloudMessages)
+            if (initialTableMsgsDone) {
+                if (isStaffOrAdmin && added.isNotEmpty()) {
+                    val last = added.first()
+                    AlertNotifier.postNotification(
+                        context = appCtx,
+                        notificationId = notifSeq++,
+                        title = "رسالة جديدة من طاولة ${last.tableNumber}",
+                        body = last.text.take(120),
+                        isMessage = true,
+                        openStaffApp = openStaffApp,
+                        openAdminApp = openAdminApp,
+                        soundEnabled = settings.value.soundAlertsEnabled
+                    )
+                } else if (!isStaffOrAdmin && replied.isNotEmpty()) {
+                    val last = replied.first()
+                    AlertNotifier.postNotification(
+                        context = appCtx,
+                        notificationId = notifSeq++,
+                        title = "رد الكاشير على طاولة ${last.tableNumber}",
+                        body = last.reply.take(120),
+                        isMessage = true,
+                        openStaffApp = false,
+                        openAdminApp = false,
+                        soundEnabled = settings.value.soundAlertsEnabled
+                    )
+                }
+            }
+            initialTableMsgsDone = true
+        }
+    }
+
     fun syncDriversFromCloud(cloudDrivers: List<CloudDriver>) {
+        _cloudDrivers.value = cloudDrivers
         viewModelScope.launch {
             repo.syncDriversFromCloud(cloudDrivers)
         }

@@ -90,8 +90,8 @@ jobs:
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
             echo "Wrote valid app/google-services.json from GOOGLE_SERVICES_JSON secret."
           elif [ ! -f app/google-services.json ]; then
-            for CANDIDATE in "google-services.json" "google-services (1).json" "google-services (2).json" "google-services (3).json"; do
-              if [ -f "$CANDIDATE" ] && grep -q '"mobilesdk_app_id"' "$CANDIDATE" && grep -q '"project_id"' "$CANDIDATE"; then
+            for CANDIDATE in google-services.json google-services*.json app/google-services*.json; do
+              if [ -f "$CANDIDATE" ] && [ "$CANDIDATE" != "app/google-services.json" ] && grep -q '"mobilesdk_app_id"' "$CANDIDATE" && grep -q '"project_id"' "$CANDIDATE"; then
                 cp "$CANDIDATE" app/google-services.json
                 echo "Copied valid $CANDIDATE to app/google-services.json."
                 break

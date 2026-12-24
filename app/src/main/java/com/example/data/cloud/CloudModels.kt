@@ -35,6 +35,9 @@ data class CloudDriver(
     val name: String = "",
     val phone: String = "",
     val active: Boolean = true,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    @ServerTimestamp val locationUpdatedAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
@@ -65,6 +68,9 @@ data class CloudOrder(
     val address: String = "",
     val lat: Double? = null,
     val lng: Double? = null,
+    val driverLat: Double? = null,
+    val driverLng: Double? = null,
+    val driverLocationUpdatedAt: Timestamp? = null,
     val itemsSummary: String = "",
     val subtotal: Long = 0L,
     val deliveryFee: Long = 0L,
@@ -72,6 +78,31 @@ data class CloudOrder(
     val stage: String = "pending",
     val assignedDriverUid: String? = null,
     val assignedDriverName: String? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class CloudOrderMessage(
+    @DocumentId val id: String = "",
+    val orderId: String = "",
+    val channel: String = "cc", // cc, cd, dc
+    val sender: String = "customer", // customer, cashier, driver, system
+    val senderUid: String = "",
+    val text: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class CloudTableMessage(
+    @DocumentId val id: String = "",
+    val customerUid: String = "",
+    val tableNumber: String = "",
+    val text: String = "",
+    val reply: String = "",
+    val repliedBy: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -88,6 +119,23 @@ data class CloudMenuItem(
     val imageUrl: String? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
+
+fun orderDocId(orderId: String): String =
+    orderId.trim().replace(Regex("[^a-zA-Z0-9_\\-]"), "_")
+
+/**
+ * Deterministic positive 63-bit ID from a Firestore document ID so local Room upserts
+ * match cloud snapshots identically with zero duplicate chat bubbles.
+ */
+fun stableCloudLongId(docId: String): Long {
+    var h = -0x340d631b7bdddcdbL // FNV-1a 64-bit offset basis
+    for (ch in docId) {
+        h = h xor ch.code.toLong()
+        h *= 0x100000001b3L
+    }
+    val positive = h and Long.MAX_VALUE
+    return if (positive == 0L) 1L else positive
+}
 
 fun cloudStageToLocalKey(cloudStage: String): String = when (cloudStage) {
     "pending" -> "new"
@@ -108,4 +156,3 @@ fun localStageKeyToCloud(localKey: String): String = when (localKey) {
     "closed" -> "delivered"
     else -> "pending"
 }
-

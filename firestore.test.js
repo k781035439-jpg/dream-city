@@ -338,3 +338,211 @@ test("Drivers directory: signed-in read, customer write denied, admin write allo
     })
   );
 });
+
+test("Order messages: owner and approved staff chat; others and spoofed senderUid denied", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const custDb = testEnv.authenticatedContext(CUSTOMER_UID).firestore();
+  const otherDb = testEnv.authenticatedContext(OTHER_CUSTOMER_UID).firestore();
+  const driverDb = testEnv.authenticatedContext(DRIVER_UID).firestore();
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection("staffRequests").doc(DRIVER_UID).set({
+      uid: DRIVER_UID,
+      email: "d@example.com",
+      staffName: "خالد",
+      phone: "777999888",
+      role: "driver",
+      status: "approved",
+      createdAt: pastDate(10000),
+      updatedAt: pastDate(10000),
+    });
+    await db.collection("orders").doc("ord_chat").set({
+      customerUid: CUSTOMER_UID,
+      orderCode: "DC-200",
+      type: "delivery",
+      itemsSummary: "شاورما × 2",
+      subtotal: 2000,
+      deliveryFee: 500,
+      total: 2500,
+      stage: "assigned",
+      createdAt: pastDate(8000),
+      updatedAt: pastDate(8000),
+    });
+  });
+
+  // Customer sends valid message
+  await assertSucceeds(
+    custDb.collection("orders").doc("ord_chat").collection("messages").doc("msg_1").set({
+      orderId: "ord_chat",
+      channel: "cc",
+      sender: "customer",
+      senderUid: CUSTOMER_UID,
+      text: "كم باقي على الطلب؟",
+      createdAt: pastDate(4000),
+    })
+  );
+
+  // Approved staff reads and replies
+  await assertSucceeds(
+    driverDb.collection("orders").doc("ord_chat").collection("messages").get()
+  );
+  await assertSucceeds(
+    driverDb.collection("orders").doc("ord_chat").collection("messages").doc("msg_2").set({
+      orderId: "ord_chat",
+      channel: "cd",
+      sender: "driver",
+      senderUid: DRIVER_UID,
+      text: "أنا قريب منك",
+      createdAt: pastDate(2000),
+    })
+  );
+
+  // Spoofed senderUid rejected
+  await assertFails(
+    custDb.collection("orders").doc("ord_chat").collection("messages").doc("msg_spoof").set({
+      orderId: "ord_chat",
+      channel: "cc",
+      sender: "cashier",
+      senderUid: DRIVER_UID,
+      text: "مزيف",
+      createdAt: pastDate(1000),
+    })
+  );
+
+  // Other customer and unauthenticated denied
+  await assertFails(otherDb.collection("orders").doc("ord_chat").collection("messages").get());
+  await assertFails(unauth.collection("orders").doc("ord_chat").collection("messages").get());
+});
+
+test("Table messages: customer sends & reads own; staff replies only; others denied", async () => {
+  const custDb = testEnv.authenticatedContext(CUSTOMER_UID).firestore();
+  const otherDb = testEnv.authenticatedContext(OTHER_CUSTOMER_UID).firestore();
+  const staffDb = testEnv.authenticatedContext(DRIVER_UID).firestore();
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("staffRequests").doc(DRIVER_UID).set({
+      uid: DRIVER_UID,
+      email: "cashier@example.com",
+      staffName: "سالم الكاشير",
+      phone: "777222333",
+      role: "cashier",
+      status: "approved",
+      createdAt: pastDate(10000),
+      updatedAt: pastDate(10000),
+    });
+  });
+
+  await assertSucceeds(
+    custDb.collection("tableMessages").doc("tbl_1").set({
+      customerUid: CUSTOMER_UID,
+      tableNumber: "5",
+      text: "ممكن مويه باردة؟",
+      reply: "",
+      repliedBy: "",
+      createdAt: pastDate(4000),
+      updatedAt: pastDate(4000),
+    })
+  );
+
+  await assertSucceeds(
+    custDb.collection("tableMessages").where("customerUid", "==", CUSTOMER_UID).get()
+  );
+  await assertFails(otherDb.collection("tableMessages").doc("tbl_1").get());
+  await assertFails(
+    custDb.collection("tableMessages").doc("tbl_1").update({
+      reply: "رد مزيف",
+      updatedAt: pastDate(2000),
+    })
+  );
+
+  // Staff lists and replies only to allowed fields
+  await assertSucceeds(staffDb.collection("tableMessages").get());
+  await assertSucceeds(
+    staffDb.collection("tableMessages").doc("tbl_1").update({
+      reply: "حاضر فوراً!",
+      repliedBy: "سالم الكاشير",
+      updatedAt: pastDate(1500),
+    })
+  );
+  await assertFails(
+    staffDb.collection("tableMessages").doc("tbl_1").update({
+      text: "تعديل نص الزبون",
+      updatedAt: pastDate(1000),
+    })
+  );
+});
+
+test("Driver GPS updates allowed on orders and drivers directory for approved staff only", async () => {
+  const custDb = testEnv.authenticatedContext(CUSTOMER_UID).firestore();
+  const driverDb = testEnv.authenticatedContext(DRIVER_UID).firestore();
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection("staffRequests").doc(DRIVER_UID).set({
+      uid: DRIVER_UID,
+      email: "d@example.com",
+      staffName: "خالد",
+      phone: "777999888",
+      role: "driver",
+      status: "approved",
+      createdAt: pastDate(10000),
+      updatedAt: pastDate(10000),
+    });
+    await db.collection("orders").doc("ord_gps").set({
+      customerUid: CUSTOMER_UID,
+      orderCode: "DC-300",
+      type: "delivery",
+      itemsSummary: "مندي × 1",
+      subtotal: 3500,
+      deliveryFee: 500,
+      total: 4000,
+      stage: "on_the_way",
+      createdAt: pastDate(8000),
+      updatedAt: pastDate(8000),
+    });
+    await db.collection("drivers").doc("drv_gps").set({
+      name: "خالد",
+      phone: "777999888",
+      active: true,
+      updatedAt: pastDate(8000),
+    });
+  });
+
+  // Approved staff updates live GPS on order and driver doc
+  await assertSucceeds(
+    driverDb.collection("orders").doc("ord_gps").update({
+      driverLat: 15.3694,
+      driverLng: 44.1910,
+      driverLocationUpdatedAt: pastDate(1000),
+      updatedAt: pastDate(1000),
+    })
+  );
+  await assertSucceeds(
+    driverDb.collection("drivers").doc("drv_gps").update({
+      lat: 15.3712,
+      lng: 44.1955,
+      locationUpdatedAt: pastDate(1000),
+      updatedAt: pastDate(1000),
+    })
+  );
+
+  // Staff cannot edit non-location driver fields (e.g., name/active)
+  await assertFails(
+    driverDb.collection("drivers").doc("drv_gps").update({
+      name: "اسم مزيف",
+      updatedAt: pastDate(500),
+    })
+  );
+
+  // Customer cannot spoof driver GPS
+  await assertFails(
+    custDb.collection("drivers").doc("drv_gps").update({
+      lat: 15.0,
+      lng: 44.0,
+      locationUpdatedAt: pastDate(500),
+      updatedAt: pastDate(500),
+    })
+  );
+});
+

@@ -12,10 +12,13 @@ import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import java.util.UUID
 
 /**
  * Real-time cloud sync repository connecting all three separate Dream City apps
@@ -42,6 +45,9 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
 
     fun currentEmail(): String = auth.currentUser?.email.orEmpty()
     fun currentUid(): String? = auth.currentUser?.uid
+
+    fun newMessageDocId(prefix: String = "m"): String =
+        "${prefix}_${UUID.randomUUID().toString().replace("-", "").take(16)}"
 
     // ---- 1. Restaurant Config (Master Switches & Shareable Web Menu Link) ----
     fun observeConfig(): Flow<CloudRestaurantConfig?> = flow {
@@ -309,12 +315,13 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
         deliveryFee: Long
     ): Result<String> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("يجب تسجيل الدخول أولاً"))
-        val docRef = db.collection("orders").document(orderCode.replace(Regex("[^a-zA-Z0-9_\\-]"), "_"))
+        val safeDocId = orderDocId(orderCode)
+        val docRef = db.collection("orders").document(safeDocId)
         val path = docRef.path
         return try {
             val payload = mutableMapOf<String, Any?>(
                 "customerUid" to uid,
-                "orderCode" to orderCode.take(30),
+                "orderCode" to safeDocId.take(30),
                 "type" to if (type == "table") "table" else "delivery",
                 "tableNumber" to tableNumber.take(20),
                 "customerName" to customerName.take(100),
@@ -344,9 +351,12 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
         orderId: String,
         newStage: String,
         driverUid: String? = null,
-        driverName: String? = null
+        driverName: String? = null,
+        deliveryFee: Long? = null,
+        total: Long? = null
     ): Result<Unit> {
-        val path = "orders/$orderId"
+        val safeId = orderDocId(orderId)
+        val path = "orders/$safeId"
         return try {
             requireUserId()
             val safeStage = if (newStage in listOf("pending", "preparing", "ready", "assigned", "on_the_way", "delivered", "cancelled")) newStage else "pending"
@@ -356,7 +366,9 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
             )
             if (driverUid != null) updates["assignedDriverUid"] = driverUid.take(128)
             if (driverName != null) updates["assignedDriverName"] = driverName.take(80)
-            db.collection("orders").document(orderId).update(updates).await()
+            if (deliveryFee != null && deliveryFee >= 0L) updates["deliveryFee"] = deliveryFee
+            if (total != null && total >= 0L) updates["total"] = total
+            db.collection("orders").document(safeId).update(updates).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -366,11 +378,66 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun deleteCloudOrder(orderId: String): Result<Unit> {
-        val path = "orders/$orderId"
+    suspend fun updateCloudDriverLocation(
+        orderId: String,
+        driverName: String?,
+        lat: Double,
+        lng: Double
+    ): Result<Unit> {
+        val safeId = orderDocId(orderId)
+        val path = "orders/$safeId"
         return try {
             requireUserId()
-            db.collection("orders").document(orderId).delete().await()
+            val orderUpdates = mapOf(
+                "driverLat" to lat,
+                "driverLng" to lng,
+                "driverLocationUpdatedAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("orders").document(safeId).update(orderUpdates).await()
+            if (!driverName.isNullOrBlank()) {
+                updateCloudDriverCoordinates(driverName, lat, lng)
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateCloudDriverCoordinates(driverName: String, lat: Double, lng: Double): Result<Unit> {
+        val cleanName = driverName.trim()
+        if (cleanName.isEmpty()) return Result.failure(IllegalArgumentException("اسم السائق مطلوب"))
+        val docId = driverDocId(cleanName)
+        val path = "drivers/$docId"
+        return try {
+            requireUserId()
+            db.collection("drivers").document(docId).update(
+                mapOf(
+                    "lat" to lat,
+                    "lng" to lng,
+                    "locationUpdatedAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Driver doc may not exist yet in directory; non-fatal for order-level tracking
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteCloudOrder(orderId: String): Result<Unit> {
+        val safeId = orderDocId(orderId)
+        val path = "orders/$safeId"
+        return try {
+            requireUserId()
+            db.collection("orders").document(safeId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -380,7 +447,166 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    // ---- 4. Public Drivers Directory (synced live across Admin, Staff & Customer; no PINs) ----
+    // ---- 3b. Real-Time Order Chat (Customer <-> Cashier, Customer <-> Driver, Driver <-> Cashier) ----
+    fun observeOrderMessages(orderId: String): Flow<List<CloudOrderMessage>> = flow {
+        val uid = requireUserId()
+        val safeId = orderDocId(orderId)
+        val path = "orders/$safeId/messages"
+        emitAll(
+            db.collection("orders").document(safeId).collection("messages")
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(
+                        CloudOrderMessage::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedBy { it.createdAt?.toDate()?.time ?: 0L }
+                }
+                .catch { error ->
+                    val fsError = unwrapFirestoreError(error)
+                    if (fsError == null && error is CancellationException) throw error
+                    if (auth.currentUser?.uid == uid) {
+                        handleFirestoreError(fsError ?: error, OperationType.LIST, path)
+                    }
+                    emit(emptyList())
+                }
+        )
+    }
+
+    fun observeOrderMessagesForOrders(orderIds: List<String>): Flow<List<CloudOrderMessage>> {
+        val cleanIds = orderIds.map { orderDocId(it) }.filter { it.isNotBlank() }.distinct().take(25)
+        if (cleanIds.isEmpty()) return flowOf(emptyList())
+        val flows = cleanIds.map { id -> observeOrderMessages(id) }
+        return combine(flows) { arrays ->
+            arrays.flatMap { it }.sortedBy { it.createdAt?.toDate()?.time ?: 0L }
+        }
+    }
+
+    suspend fun sendCloudOrderMessage(
+        orderId: String,
+        sender: String,
+        channel: String,
+        text: String,
+        docId: String = newMessageDocId("m")
+    ): Result<String> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("يجب تسجيل الدخول أولاً"))
+        val safeOrderId = orderDocId(orderId)
+        val cleanText = text.trim().take(1000)
+        if (safeOrderId.isBlank() || cleanText.isEmpty()) {
+            return Result.failure(IllegalArgumentException("الرسالة فارغة"))
+        }
+        val safeChannel = if (channel in listOf("cc", "cd", "dc")) channel else "cc"
+        val safeSender = if (sender in listOf("customer", "cashier", "driver", "system")) sender else "customer"
+        val path = "orders/$safeOrderId/messages/$docId"
+        return try {
+            val payload = mapOf(
+                "orderId" to safeOrderId,
+                "channel" to safeChannel,
+                "sender" to safeSender,
+                "senderUid" to uid,
+                "text" to cleanText,
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("orders").document(safeOrderId)
+                .collection("messages").document(docId)
+                .set(payload).await()
+            Result.success(docId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    // ---- 3c. Real-Time Table / Kitchen Messages (Customer <-> Cashier & Kitchen) ----
+    fun observeTableMessages(isStaffOrAdmin: Boolean): Flow<List<CloudTableMessage>> = flow {
+        val uid = requireUserId()
+        val path = "tableMessages"
+        val query = if (isStaffOrAdmin) {
+            db.collection("tableMessages")
+        } else {
+            db.collection("tableMessages").whereEqualTo("customerUid", uid)
+        }
+        emitAll(
+            query.snapshots()
+                .map { snap ->
+                    snap.toObjects(
+                        CloudTableMessage::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+                }
+                .catch { error ->
+                    val fsError = unwrapFirestoreError(error)
+                    if (fsError == null && error is CancellationException) throw error
+                    if (auth.currentUser?.uid == uid) {
+                        handleFirestoreError(fsError ?: error, OperationType.LIST, path)
+                    }
+                    throw error
+                }
+        )
+    }
+
+    suspend fun sendCloudTableMessage(
+        tableNumber: String,
+        text: String,
+        docId: String = newMessageDocId("t")
+    ): Result<String> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("يجب تسجيل الدخول أولاً"))
+        val cleanTable = tableNumber.trim().take(20)
+        val cleanText = text.trim().take(1000)
+        if (cleanTable.isEmpty() || cleanText.isEmpty()) {
+            return Result.failure(IllegalArgumentException("يرجى كتابة رقم الطاولة والرسالة"))
+        }
+        val path = "tableMessages/$docId"
+        return try {
+            val payload = mapOf(
+                "customerUid" to uid,
+                "tableNumber" to cleanTable,
+                "text" to cleanText,
+                "reply" to "",
+                "repliedBy" to "",
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("tableMessages").document(docId).set(payload).await()
+            Result.success(docId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun replyCloudTableMessage(
+        msgDocId: String,
+        reply: String,
+        repliedBy: String = "الكاشير"
+    ): Result<Unit> {
+        val cleanReply = reply.trim().take(1000)
+        if (msgDocId.isBlank() || cleanReply.isEmpty()) {
+            return Result.failure(IllegalArgumentException("الرد فارغ"))
+        }
+        val path = "tableMessages/$msgDocId"
+        return try {
+            requireUserId()
+            db.collection("tableMessages").document(msgDocId).update(
+                mapOf(
+                    "reply" to cleanReply,
+                    "repliedBy" to repliedBy.trim().take(80),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    // ---- 4. Public Drivers Directory + Live Fleet GPS (synced across Admin, Staff & Customer; no PINs) ----
     fun observeDrivers(): Flow<List<CloudDriver>> = flow {
         val uid = requireUserId()
         val path = "drivers"

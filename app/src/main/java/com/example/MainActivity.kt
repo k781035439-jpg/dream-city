@@ -33,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.cloud.CloudRestaurantConfig
 import com.example.data.cloud.CloudSyncRepository
 import com.example.data.cloud.FirebaseInitHelper
+import com.example.data.cloud.stableCloudLongId
 import com.example.data.model.AppDestination
 import com.example.data.model.CustomerTab
 import com.example.ui.DreamCityViewModel
@@ -217,6 +218,36 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
     val drivers by vm.drivers.collectAsStateWithLifecycle()
     val smartResult by vm.smartResult.collectAsStateWithLifecycle()
 
+    val watchedOrderIds = remember(orders) {
+        orders.map { it.id }.sorted().take(25)
+    }
+    LaunchedEffect(cloudRepo, watchedOrderIds) {
+        if (watchedOrderIds.isEmpty()) return@LaunchedEffect
+        cloudRepo.observeOrderMessagesForOrders(watchedOrderIds)
+            .catch { error ->
+                if (error is CancellationException && error.cause == null) throw error
+            }
+            .collect { msgs ->
+                vm.syncOrderMessagesFromCloud(
+                    cloudMessages = msgs,
+                    myUid = cloudRepo.currentUid()
+                )
+            }
+    }
+
+    LaunchedEffect(cloudRepo) {
+        cloudRepo.observeTableMessages(isStaffOrAdmin = false)
+            .catch { error ->
+                if (error is CancellationException && error.cause == null) throw error
+            }
+            .collect { msgs ->
+                vm.syncTableMessagesFromCloud(
+                    cloudMessages = msgs,
+                    isStaffOrAdmin = false
+                )
+            }
+    }
+
     var showTableChat by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -364,7 +395,11 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
                         drivers = drivers,
                         onBack = vm::popBack,
                         onSendMessage = { ch, txt ->
-                            vm.sendOrderMessage(dest.orderId, "customer", ch, txt)
+                            val docId = cloudRepo.newMessageDocId("c")
+                            vm.sendOrderMessage(dest.orderId, "customer", ch, txt, stableCloudLongId(docId))
+                            scope.launch {
+                                cloudRepo.sendCloudOrderMessage(dest.orderId, "customer", ch, txt, docId)
+                            }
                         }
                     )
                 }
@@ -387,7 +422,13 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
     if (showTableChat) {
         TableChatDialog(
             messages = kitchenMessages,
-            onSend = vm::sendKitchenMessage,
+            onSend = { tbl, txt ->
+                val docId = cloudRepo.newMessageDocId("t")
+                vm.sendKitchenMessage(tbl, txt, docId)
+                scope.launch {
+                    cloudRepo.sendCloudTableMessage(tbl, txt, docId)
+                }
+            },
             onDismiss = { showTableChat = false }
         )
     }

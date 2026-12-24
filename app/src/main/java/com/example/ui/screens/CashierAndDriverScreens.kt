@@ -73,6 +73,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,10 +90,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.data.cloud.CloudDriver
 import com.example.data.local.DriverEntity
 import com.example.data.local.OrderEntity
 import com.example.data.local.OrderMessageEntity
 import com.example.data.model.OrderStage
+import com.example.ui.components.CashierFleetLiveMap
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.BrandOrange
@@ -102,6 +105,7 @@ import com.example.ui.theme.StatusSuccess
 import com.example.ui.theme.StatusWarning
 import com.example.util.ExternalIntents
 import com.example.util.FormatAndJson
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,6 +113,9 @@ fun CashierDeliveryScreen(
     orders: List<OrderEntity>,
     allMessages: List<OrderMessageEntity>,
     drivers: List<DriverEntity>,
+    cloudDrivers: List<CloudDriver> = emptyList(),
+    storeLat: Double = 15.3694,
+    storeLng: Double = 44.1910,
     onBack: () -> Unit,
     onLogout: () -> Unit,
     onTestSound: () -> Unit = {},
@@ -226,6 +233,15 @@ fun CashierDeliveryScreen(
                 }
                 item {
                     FilterChip(
+                        selected = tab == "map",
+                        onClick = { tab = "map" },
+                        leadingIcon = { Icon(Icons.Rounded.Map, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        label = { Text("الخريطة الحية") },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+                item {
+                    FilterChip(
                         selected = tab == "all",
                         onClick = { tab = "all" },
                         leadingIcon = { Icon(Icons.Rounded.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp)) },
@@ -236,7 +252,17 @@ fun CashierDeliveryScreen(
             }
         }
 
-        if (shown.isEmpty()) {
+        if (tab == "map") {
+            item {
+                CashierFleetLiveMap(
+                    activeOrders = active,
+                    cloudDrivers = cloudDrivers,
+                    storeLat = storeLat,
+                    storeLng = storeLng,
+                    onOpenOrderDetails = { selectedOrderId = it.id }
+                )
+            }
+        } else if (shown.isEmpty()) {
             item {
                 EmptyStateView(
                     icon = Icons.Rounded.ReceiptLong,
@@ -828,6 +854,26 @@ fun DriverScreen(
     val handed = mine.sumOf { it.cashierReceived }
     val due = (collected - handed).coerceAtLeast(0)
 
+    var liveShareEnabled by remember { mutableStateOf(false) }
+    val activeIds = remember(active) { active.map { it.id } }
+
+    LaunchedEffect(liveShareEnabled, activeIds) {
+        if (!liveShareEnabled || activeIds.isEmpty()) return@LaunchedEffect
+        while (true) {
+            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (fine || coarse) {
+                val loc = onReadLocation()
+                if (loc != null) {
+                    activeIds.forEach { oid ->
+                        onShareDriverLocation(oid, loc.latitude, loc.longitude)
+                    }
+                }
+            }
+            delay(20_000L)
+        }
+    }
+
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -852,6 +898,57 @@ fun DriverScreen(
                 KpiMiniCard("النشطة", "${active.size}", StatusInfo, Modifier.weight(1f))
                 KpiMiniCard("المحصل", FormatAndJson.formatPrice(collected), StatusSuccess, Modifier.weight(1f))
                 KpiMiniCard("بعهدتك", FormatAndJson.formatPrice(due), BrandOrange, Modifier.weight(1f))
+            }
+        }
+        if (active.isNotEmpty()) {
+            item {
+                Surface(
+                    color = if (liveShareEnabled) StatusSuccess.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (liveShareEnabled) "بث الموقع المباشر مفعّل" else "بث الموقع التلقائي متوقف",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (liveShareEnabled) StatusSuccess else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "يرسل موقعك للمحاسب والزبون تلقائياً كل 20 ثانية",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        FilterChip(
+                            selected = liveShareEnabled,
+                            onClick = {
+                                if (!liveShareEnabled) {
+                                    val firstId = active.firstOrNull()?.id
+                                    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                    if (!fine && !coarse && firstId != null) {
+                                        pendingOrderIdForGps = firstId
+                                        permLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                    }
+                                    liveShareEnabled = true
+                                } else {
+                                    liveShareEnabled = false
+                                }
+                            },
+                            leadingIcon = { Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text(if (liveShareEnabled) "إيقاف" else "تفعيل") },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -1006,12 +1103,58 @@ private fun StaffQuickChatBox(
     ) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            messages.takeLast(4).forEach { m ->
+            if (messages.isEmpty()) {
                 Text(
-                    text = "${labelMap[m.sender] ?: m.sender}: ${m.text}",
+                    text = "لا توجد رسائل بعد",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            } else {
+                messages.takeLast(12).forEach { m ->
+                    val isCustomer = m.sender == "customer"
+                    val isDriver = m.sender == "driver"
+                    val bubbleBg = when {
+                        isCustomer -> MaterialTheme.colorScheme.surface
+                        isDriver -> StatusInfo.copy(alpha = 0.14f)
+                        else -> MaterialTheme.colorScheme.primaryContainer
+                    }
+                    val badgeColor = when {
+                        isCustomer -> BrandOrange
+                        isDriver -> StatusInfo
+                        else -> MaterialTheme.colorScheme.primary
+                    }
+                    Surface(
+                        color = bubbleBg,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(0.6.dp, badgeColor.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = labelMap[m.sender] ?: m.sender,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = badgeColor
+                                )
+                                Text(
+                                    text = FormatAndJson.formatTime(m.createdAt),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = m.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(listOf("تم استلام الطلب", "جاري التحضير", "أنا في الطريق", "أنا عند الباب", "شكراً لك")) { quick ->

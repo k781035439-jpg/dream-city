@@ -3,7 +3,10 @@ package com.example.data.repository
 import android.content.Context
 import com.example.data.cloud.CloudDriver
 import com.example.data.cloud.CloudOrder
+import com.example.data.cloud.CloudOrderMessage
+import com.example.data.cloud.CloudTableMessage
 import com.example.data.cloud.cloudStageToLocalKey
+import com.example.data.cloud.stableCloudLongId
 import com.example.data.local.AppSettingsEntity
 import com.example.data.local.CartItemEntity
 import com.example.data.local.DreamCityDatabase
@@ -110,6 +113,9 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
                         address = c.address,
                         latitude = c.lat,
                         longitude = c.lng,
+                        driverLat = c.driverLat,
+                        driverLng = c.driverLng,
+                        driverLocUpdatedAt = c.driverLocationUpdatedAt?.toDate()?.time ?: 0L,
                         itemsJson = FormatAndJson.serializeOrderItems(parsedItems),
                         subtotal = c.subtotal.toInt(),
                         deliveryFee = c.deliveryFee.toInt(),
@@ -123,15 +129,25 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
                 newOrders += 1
             } else {
                 val nextDriver = c.assignedDriverName?.takeIf { it.isNotBlank() } ?: existing.driverName
+                val nextDriverLat = c.driverLat ?: existing.driverLat
+                val nextDriverLng = c.driverLng ?: existing.driverLng
+                val nextLocAt = c.driverLocationUpdatedAt?.toDate()?.time ?: existing.driverLocUpdatedAt
+                val nextFee = if (c.deliveryFee > 0L && c.deliveryFee.toInt() != existing.deliveryFee) c.deliveryFee.toInt() else existing.deliveryFee
                 val changedStage = existing.status != mappedStatus
                 val changedDriver = nextDriver != existing.driverName
-                if (changedStage || changedDriver) {
+                val changedLoc = nextDriverLat != existing.driverLat || nextDriverLng != existing.driverLng || nextLocAt != existing.driverLocUpdatedAt
+                val changedFee = nextFee != existing.deliveryFee
+                if (changedStage || changedDriver || changedLoc || changedFee) {
                     val updatedMs = c.updatedAt?.toDate()?.time ?: now
                     db.orderDao().update(
                         existing.copy(
                             status = mappedStatus,
                             driverName = nextDriver,
                             transferred = existing.transferred || nextDriver.isNotBlank(),
+                            deliveryFee = nextFee,
+                            driverLat = nextDriverLat,
+                            driverLng = nextDriverLng,
+                            driverLocUpdatedAt = nextLocAt,
                             updatedAt = updatedMs
                         )
                     )
@@ -401,11 +417,18 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
     }
 
     // Order Chat
-    suspend fun sendOrderMessage(orderId: String, sender: String, channel: String, text: String) {
-        val trimmed = text.trim().take(300)
+    suspend fun sendOrderMessage(
+        orderId: String,
+        sender: String,
+        channel: String,
+        text: String,
+        explicitId: Long = 0L
+    ) {
+        val trimmed = text.trim().take(1000)
         if (trimmed.isEmpty()) return
         db.orderMessageDao().insert(
             OrderMessageEntity(
+                id = explicitId,
                 orderId = orderId,
                 sender = sender,
                 channel = channel,
@@ -414,20 +437,79 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
         )
     }
 
+    suspend fun upsertOrderMessagesFromCloud(cloudMessages: List<CloudOrderMessage>): List<CloudOrderMessage> {
+        val added = mutableListOf<CloudOrderMessage>()
+        for (c in cloudMessages) {
+            if (c.id.isBlank() || c.orderId.isBlank() || c.text.isBlank()) continue
+            val localId = stableCloudLongId(c.id)
+            val existing = db.orderMessageDao().getById(localId)
+            if (existing == null) {
+                db.orderMessageDao().insert(
+                    OrderMessageEntity(
+                        id = localId,
+                        orderId = c.orderId,
+                        sender = c.sender.ifBlank { "customer" },
+                        channel = c.channel.ifBlank { "cc" },
+                        text = c.text,
+                        createdAt = c.createdAt?.toDate()?.time ?: System.currentTimeMillis()
+                    )
+                )
+                added.add(c)
+            }
+        }
+        return added
+    }
+
     // Table Kitchen Messages
-    suspend fun sendKitchenMessage(tableNumber: String, text: String) {
+    suspend fun sendKitchenMessage(tableNumber: String, text: String, explicitId: Long = 0L) {
         val t = tableNumber.trim().take(20)
-        val m = text.trim().take(300)
+        val m = text.trim().take(1000)
         if (t.isEmpty() || m.isEmpty()) return
-        db.kitchenMessageDao().insert(KitchenMessageEntity(tableNumber = t, text = m))
+        db.kitchenMessageDao().insert(KitchenMessageEntity(id = explicitId, tableNumber = t, text = m))
     }
 
     suspend fun replyKitchenMessage(message: KitchenMessageEntity, replyText: String) {
-        val r = replyText.trim().take(300)
+        val r = replyText.trim().take(1000)
         if (r.isEmpty()) return
         db.kitchenMessageDao().update(
             message.copy(reply = r, repliedAt = System.currentTimeMillis())
         )
+    }
+
+    suspend fun upsertTableMessagesFromCloud(
+        cloudMessages: List<CloudTableMessage>
+    ): Pair<List<CloudTableMessage>, List<CloudTableMessage>> {
+        val newlyAdded = mutableListOf<CloudTableMessage>()
+        val newlyReplied = mutableListOf<CloudTableMessage>()
+        for (c in cloudMessages) {
+            if (c.id.isBlank() || c.tableNumber.isBlank() || c.text.isBlank()) continue
+            val localId = stableCloudLongId(c.id)
+            val existing = db.kitchenMessageDao().getById(localId)
+            val createdMs = c.createdAt?.toDate()?.time ?: System.currentTimeMillis()
+            val updatedMs = c.updatedAt?.toDate()?.time ?: createdMs
+            if (existing == null) {
+                db.kitchenMessageDao().insert(
+                    KitchenMessageEntity(
+                        id = localId,
+                        tableNumber = c.tableNumber,
+                        text = c.text,
+                        reply = c.reply,
+                        createdAt = createdMs,
+                        repliedAt = if (c.reply.isNotBlank()) updatedMs else 0L
+                    )
+                )
+                newlyAdded.add(c)
+            } else if (c.reply.isNotBlank() && c.reply != existing.reply) {
+                db.kitchenMessageDao().update(
+                    existing.copy(
+                        reply = c.reply,
+                        repliedAt = updatedMs
+                    )
+                )
+                newlyReplied.add(c)
+            }
+        }
+        return newlyAdded to newlyReplied
     }
 
     // Drivers & Settings

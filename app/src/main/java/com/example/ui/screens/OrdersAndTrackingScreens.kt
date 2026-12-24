@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,9 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -66,9 +63,9 @@ import com.example.data.local.OrderEntity
 import com.example.data.local.OrderMessageEntity
 import com.example.data.model.OrderStage
 import com.example.ui.components.EmptyStateView
+import com.example.ui.components.OrderTrackingLiveMap
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
-import com.example.ui.theme.BrandOrange
 import com.example.ui.theme.StatusInfo
 import com.example.ui.theme.StatusSuccess
 import com.example.util.ExternalIntents
@@ -414,65 +411,13 @@ fun OrderTrackingScreen(
                             )
                         }
 
-                        // Stylized Canvas Route Visualization
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(110.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF10211B))
-                                .padding(16.dp)
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val start = Offset(size.width * 0.14f, size.height * 0.52f)
-                                val end = Offset(size.width * 0.86f, size.height * 0.52f)
-                                val progress = when (stage) {
-                                    OrderStage.NEW -> 0.08f
-                                    OrderStage.RECEIVED -> 0.22f
-                                    OrderStage.PREPARING, OrderStage.READY -> 0.35f
-                                    OrderStage.OUT -> 0.72f
-                                    OrderStage.CLOSED -> 1f
-                                }
-                                val driverPos = Offset(
-                                    start.x + (end.x - start.x) * progress,
-                                    size.height * 0.52f
-                                )
-                                drawLine(
-                                    color = Color(0x55FFFFFF),
-                                    start = start,
-                                    end = end,
-                                    strokeWidth = 6f,
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 12f))
-                                )
-                                drawLine(
-                                    color = StatusInfo,
-                                    start = start,
-                                    end = driverPos,
-                                    strokeWidth = 8f
-                                )
-                                // Store pin
-                                drawCircle(color = BrandOrange, radius = 14f, center = start)
-                                drawCircle(color = Color.White, radius = 6f, center = start)
-                                // Customer pin
-                                drawCircle(color = StatusSuccess, radius = 14f, center = end)
-                                drawCircle(color = Color.White, radius = 6f, center = end)
-                                // Driver pin
-                                drawCircle(color = Color(0xFFFFC04D), radius = 18f, center = driverPos)
-                                drawCircle(color = Color(0xFF17110A), radius = 8f, center = driverPos)
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.BottomCenter),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("المطعم", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD88A))
-                                if (order.driverName.isNotBlank()) {
-                                    Text(order.driverName, style = MaterialTheme.typography.labelSmall, color = Color.White)
-                                }
-                                Text("موقعك", style = MaterialTheme.typography.labelSmall, color = Color(0xFFA5D6A7))
-                            }
-                        }
+                        OrderTrackingLiveMap(
+                            order = order,
+                            storeLat = settings.storeLat ?: 15.3694,
+                            storeLng = settings.storeLng ?: 44.1910,
+                            etaMinutes = etaMinutes,
+                            height = 270.dp
+                        )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),

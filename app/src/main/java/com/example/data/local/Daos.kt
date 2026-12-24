@@ -91,8 +91,14 @@ interface OrderMessageDao {
     @Query("SELECT * FROM order_messages ORDER BY createdAt ASC")
     fun observeAll(): Flow<List<OrderMessageEntity>>
 
-    @Insert
+    @Query("SELECT * FROM order_messages WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): OrderMessageEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(message: OrderMessageEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(messages: List<OrderMessageEntity>)
 
     @Query("DELETE FROM order_messages WHERE orderId = :orderId")
     suspend fun deleteByOrderId(orderId: String)
@@ -106,8 +112,14 @@ interface KitchenMessageDao {
     @Query("SELECT * FROM kitchen_messages WHERE tableNumber = :tableNumber ORDER BY createdAt DESC")
     fun observeByTable(tableNumber: String): Flow<List<KitchenMessageEntity>>
 
-    @Insert
+    @Query("SELECT * FROM kitchen_messages WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): KitchenMessageEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(message: KitchenMessageEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(messages: List<KitchenMessageEntity>)
 
     @Update
     suspend fun update(message: KitchenMessageEntity)

@@ -162,15 +162,14 @@ fun DreamCityLogoBadge(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color(0xFFFFF8ED))
-            .border(2.dp, primary, CircleShape)
-            .padding((size.value * 0.08f).dp),
+            .background(Color(0xFF102119))
+            .border(2.dp, primary, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Image(
             painter = painterResource(id = R.drawable.logo_dream_city),
             contentDescription = stringResource(id = R.string.logo_content_desc),
-            contentScale = ContentScale.Fit,
+            contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
     }
@@ -194,60 +193,160 @@ fun categoryFoodDrawableRes(category: String): Int = when {
 fun dishFoodDrawableRes(dishName: String, category: String): Int {
     val n = dishName.lowercase()
     return when {
+        // Hot drinks (tea & coffee) — distinct from juices & cola
+        n.contains("شاي") || n.contains("قهوة") || n.contains("بُن") ||
+            n.contains("نسكافي") -> R.drawable.img_dish_tea_coffee
+
+        // Soft drinks & water
+        n.contains("كوكاكولا") || n.contains("بيبسي") || n.contains("ماء") ->
+            R.drawable.img_dish_cola_water
+
+        // Ice cream (saj, rolled, cups) — checked BEFORE cocktails/juice
+        n.contains("أيسكريم") || n.contains("ايسكريم") || n.contains("صاج ") ->
+            R.drawable.img_dish_icecream
+
+        // Signature Yemeni Arayesi & Cocktail juices
+        n.contains("عرائسي") && (n.contains("عصير") || category.contains("مشروب")) ||
+            n.contains("فخفخينة") || n.contains("كوكتيل دريم") || n.contains("طبقات دريم") ->
+            R.drawable.img_yemeni_drinks
+
+        // Fruit salad & fruit platter
+        (n.contains("فواكة") || n.contains("فواكه")) && !n.contains("عصير") ->
+            R.drawable.img_dish_fruit_salad
+
+        // Fresh juices
+        n.contains("عصير") || n.contains("مانجو") || n.contains("ليمون") ||
+            n.contains("برتقال") || n.contains("أناناس") || (n.contains("فراولة") && category.contains("مشروب")) ||
+            n.contains("أفوكادو") || n.contains("جوافة") || n.contains("رمان") ||
+            n.contains("كيوي") || n.contains("شمام") || n.contains("تفاح") ||
+            n.contains("عنب") || n.contains("عمباء") || n.contains("زنجبيل") ->
+            R.drawable.img_dish_fresh_juices
+
+        // Kunafa
+        n.contains("كنافة") || n.contains("عش البلبل") ->
+            R.drawable.img_yemeni_kunafa
+
+        // Basbousa, Balah El Sham, Znoude El Sit
+        n.contains("بسبوسة") || n.contains("بلح الشام") || n.contains("طرمبه") ||
+            n.contains("زنود الست") ->
+            R.drawable.img_dish_basbousa
+
+        // Baklava, Maamoul, Petit-four, Ghraybeh, Sable, Mawalih
+        n.contains("بقلاوة") || n.contains("معمول") || n.contains("سابله") ||
+            n.contains("بيتفور") || n.contains("غريبات") || n.contains("موالح") ->
+            R.drawable.img_dish_baklava
+
+        // Cakes, Cheesecake, Torte, Gateau, Brownies, Swiss Roll, Mousse, Trelice
+        n.contains("ترته") || n.contains("تورتة") || n.contains("جاتو") ||
+            n.contains("كيك") || n.contains("تشيز") || n.contains("موس") ||
+            n.contains("سويس") || n.contains("براونيز") || n.contains("تريجليه") ||
+            n.contains("بلاك فورست") || n.contains("وايت فورست") ->
+            R.drawable.img_dish_cake
+
+        // Pizza
+        n.contains("بيتزا") ->
+            R.drawable.img_dish_pizza
+
+        // Burger & hot sandwiches (Zinger, Fajita)
+        n.contains("برجر") || n.contains("زنجر") || n.contains("فاهيتا") ->
+            R.drawable.img_dish_burger
+
+        // Shawarma (wraps & plates)
+        n.contains("شاورما") ->
+            R.drawable.img_dish_shawarma
+
+        // Broast & fries
+        n.contains("بروست") || n.contains("شيبس") ->
+            R.drawable.img_yemeni_broast
+
+        // Shrimp
+        n.contains("جمبري") ->
+            R.drawable.img_dish_shrimp
+
+        // Fish & Seafood
+        n.contains("صيادية") || n.contains("سمك") || n.contains("لخم") ||
+            n.contains("لُخم") || n.contains("لٌخم") || n.contains("بنجيز") ||
+            n.contains("ديرك") || n.contains("اسكالوب") || n.contains("بحري") ->
+            R.drawable.img_yemeni_seafood
+
+        // Grape leaves (warak enab)
+        n.contains("ورق عنب") ->
+            R.drawable.img_dish_grape_leaves
+
+        // Shafout & Sahawiq
+        n.contains("شفوت") || n.contains("سحاوق") ->
+            R.drawable.img_dish_shafout
+
+        // Salads
+        n.contains("سلطة") || n.contains("سلط") || n.contains("فتوش") ||
+            n.contains("تبولة") ->
+            R.drawable.img_dish_salad
+
+        // Hummus, Mutabbal, Baba Ghanoush, Pickles, Olives, Dips
+        n.contains("حمص") || n.contains("حُمص") || n.contains("متبل") ||
+            n.contains("بابا غنوج") || n.contains("مخلل") || n.contains("زيتون") ||
+            n.contains("زبادي") || n.contains("ثوم") || n.contains("صوص") ||
+            n.contains("جبن أبو ولد") ->
+            R.drawable.img_yemeni_appetizers
+
+        // Traditional Malawah & Flatbreads
+        n.contains("ملوح") || n.contains("رغيف") || n.contains("دبل كرس") ->
+            R.drawable.img_dish_malawah
+
+        // Sweet Fattah, Masoub, Areekah
+        n.contains("فتة") || n.contains("فته") || n.contains("معصوب") ||
+            n.contains("عريكة") || n.contains("عريكه") ->
+            R.drawable.img_yemeni_fattah
+
+        // Eggs & Tuna Qallaba
+        n.contains("بيض") || (n.contains("تونة") && !n.contains("بيتزا") && !n.contains("سلط")) ->
+            R.drawable.img_dish_eggs
+
+        // Foul, Fasoulia, Peas
+        n.contains("فول") || n.contains("فاصوليا") || n.contains("بازيليا") ->
+            R.drawable.img_yemeni_breakfast
+
+        // Liver (Kebdah)
+        n.contains("كبده") || n.contains("كبدة") ->
+            R.drawable.img_dish_liver
+
+        // Soup
+        n.contains("شربة") || n.contains("شوربة") ->
+            R.drawable.img_dish_soup
+
+        // Baked Pasta / Macaroni Bechamel / Vermicelli
+        n.contains("معكرونة") || n.contains("باشاميل") || n.contains("شعيرية") ->
+            R.drawable.img_dish_pasta
+
+        // Saltah, Fahsa, Oqdah, Duqqa, Tafayah
         n.contains("سلتة") || n.contains("سلته") || n.contains("فحسة") || n.contains("فحسه") ||
             n.contains("عقدة") || n.contains("عقده") || n.contains("دقة") || n.contains("دقه") ||
-            n.contains("طفاية") || n.contains("قلابة") || n.contains("مزموم") -> R.drawable.img_yemeni_saltah
+            n.contains("طفاية") || n.contains("قلابة") || n.contains("مزموم") ||
+            n.contains("نفر ماكس") ->
+            R.drawable.img_yemeni_saltah
 
-        n.contains("مندي") || n.contains("حنيذ") || n.contains("مدفون") ||
-            n.contains("ذبيحة") || n.contains("رأس غنم") -> R.drawable.img_yemeni_mandi
-
-        n.contains("برياني") || n.contains("مضغوط") || n.contains("بشاور") -> R.drawable.img_yemeni_biryani
-
-        n.contains("فتة") || n.contains("فته") || n.contains("معصوب") ||
-            n.contains("عريكة") || n.contains("عريكه") || n.contains("ملوح") ||
-            n.contains("رغيف") || n.contains("دبل كرس") -> R.drawable.img_yemeni_fattah
-
-        n.contains("فول") || n.contains("فاصوليا") || n.contains("بيض") ||
-            n.contains("بازيليا") || (n.contains("تونة") && !n.contains("بيتزا") && !n.contains("سلط")) -> R.drawable.img_yemeni_breakfast
-
+        // Traditional Stews
         n.contains("برمة") || n.contains("برمه") || n.contains("ملوخية") || n.contains("بامية") ||
-            n.contains("محشي") || n.contains("مسقع") || n.contains("شربة") || n.contains("شوربة") ||
-            n.contains("مشكل فرم") || n.contains("مشكل عادي") || n.contains("هوري") ||
-            n.contains("مجموع") || n.contains("معكرونة") || n.contains("شعيرية") -> R.drawable.img_yemeni_stew
+            n.contains("محشي") || n.contains("مسقع") || n.contains("مشكل فرم") ||
+            n.contains("مشكل عادي") || n.contains("هوري") || n.contains("مجموع") ->
+            R.drawable.img_yemeni_stew
 
-        n.contains("شفوت") || n.contains("سحاوق") || n.contains("حمص") || n.contains("حُمص") ||
-            n.contains("متبل") || n.contains("تبولة") || n.contains("بابا غنوج") ||
-            n.contains("ورق عنب") || n.contains("مخلل") || n.contains("سلطة") || n.contains("سلط") ||
-            n.contains("فتوش") || n.contains("زيتون") || n.contains("زبادي") -> R.drawable.img_yemeni_appetizers
+        // Mandi, Haneeth, Madfoon, Whole lamb
+        n.contains("مندي") || n.contains("حنيذ") || n.contains("مدفون") ||
+            n.contains("ذبيحة") || n.contains("رأس غنم") ->
+            R.drawable.img_yemeni_mandi
 
-        n.contains("صيادية") || n.contains("سمك") || n.contains("جمبري") ||
-            n.contains("لخم") || n.contains("لُخم") || n.contains("لٌخم") ||
-            n.contains("بنجيز") || n.contains("ديرك") || n.contains("اسكالوب") ||
-            n.contains("بحري") -> R.drawable.img_yemeni_seafood
+        // Biryani, Madghout, Peshawari
+        n.contains("برياني") || n.contains("مضغوط") || n.contains("بشاور") ->
+            R.drawable.img_yemeni_biryani
 
-        n.contains("بروست") || n.contains("شاورما") || n.contains("شيبس") ||
-            n.contains("زنجر") || n.contains("فاهيتا") -> R.drawable.img_yemeni_broast
-
-        n.contains("بيتزا") || n.contains("برجر") -> R.drawable.img_yemeni_pizza_burger
-
+        // Grills, Kebab, Awsal, Shish, Rotisserie Chicken
         n.contains("كباب") || n.contains("أوصال") || n.contains("شيش") ||
             n.contains("فحم") || n.contains("شواية") || n.contains("مسحب") ||
-            n.contains("فروج") || n.contains("مبشور") || n.contains("كبده") ||
-            n.contains("كبدة") || n.contains("مشاوي") || n.contains("مارينا") ||
-            n.contains("دفة") || n.contains("لحم صغار") -> R.drawable.img_yemeni_grills
-
-        n.contains("كنافة") || n.contains("بقلاوة") || n.contains("بسبوسة") ||
-            n.contains("بلح الشام") || n.contains("زنود") || n.contains("معمول") ||
-            n.contains("ترته") || n.contains("جاتو") || n.contains("كيك") ||
-            n.contains("تشيز") || n.contains("موس") || n.contains("سويس") ||
-            n.contains("براونيز") || n.contains("بيتفور") || n.contains("سابله") ||
-            n.contains("غريبات") || n.contains("موالح") || n.contains("أيسكريم") ||
-            n.contains("تريجليه") || n.contains("فواكة") -> R.drawable.img_yemeni_kunafa
-
-        n.contains("عصير") || n.contains("عرائسي") || n.contains("فخفخينة") ||
-            n.contains("كوكتيل") || n.contains("شاي") || n.contains("قهوة") ||
-            n.contains("نسكافي") || n.contains("كوكاكولا") || n.contains("ماء") ||
-            n.contains("مانجو") || n.contains("ليمون") -> R.drawable.img_yemeni_drinks
+            n.contains("مسلوق") || n.contains("فروج") || n.contains("مبشور") ||
+            n.contains("مشاوي") || n.contains("مارينا") || n.contains("دفة") ||
+            n.contains("لحم صغار") ->
+            R.drawable.img_yemeni_grills
 
         else -> categoryFoodDrawableRes(category)
     }
@@ -392,15 +491,14 @@ fun SplashScreenOverlay(
                         .size(196.dp)
                         .scale(scale.value)
                         .clip(CircleShape)
-                        .background(Color(0xFFFFF8ED))
-                        .border(4.dp, Color(0xFFFFA500), CircleShape)
-                        .padding(18.dp),
+                        .background(Color(0xFF102119))
+                        .border(4.dp, Color(0xFFFFB74D), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.logo_dream_city),
                         contentDescription = stringResource(id = R.string.logo_content_desc),
-                        contentScale = ContentScale.Fit,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

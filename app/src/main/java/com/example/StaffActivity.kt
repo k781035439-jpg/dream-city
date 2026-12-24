@@ -44,6 +44,7 @@ import com.example.data.cloud.CloudStaffRequest
 import com.example.data.cloud.CloudSyncRepository
 import com.example.data.cloud.FirebaseInitHelper
 import com.example.data.cloud.localStageKeyToCloud
+import com.example.data.cloud.stableCloudLongId
 import com.example.ui.DreamCityViewModel
 import com.example.ui.components.AtmosphereBackground
 import com.example.ui.components.SplashScreenOverlay
@@ -225,7 +226,42 @@ private fun StaffSignedInContent(
     val allOrderMessages by vm.allOrderMessages.collectAsStateWithLifecycle()
     val kitchenMessages by vm.kitchenMessages.collectAsStateWithLifecycle()
     val drivers by vm.drivers.collectAsStateWithLifecycle()
+    val cloudDrivers by vm.cloudDrivers.collectAsStateWithLifecycle()
+    val localSettings by vm.settings.collectAsStateWithLifecycle()
     var cashierSubTab by remember { mutableStateOf("delivery") }
+
+    val watchedOrderIds = remember(orders) {
+        orders.map { it.id }.sorted().take(25)
+    }
+    LaunchedEffect(cloudRepo, isApproved, watchedOrderIds) {
+        if (!isApproved || watchedOrderIds.isEmpty()) return@LaunchedEffect
+        cloudRepo.observeOrderMessagesForOrders(watchedOrderIds)
+            .catch { error ->
+                if (error is CancellationException && error.cause == null) throw error
+            }
+            .collect { msgs ->
+                vm.syncOrderMessagesFromCloud(
+                    cloudMessages = msgs,
+                    myUid = cloudRepo.currentUid(),
+                    openStaffApp = true
+                )
+            }
+    }
+
+    LaunchedEffect(cloudRepo, isApproved) {
+        if (!isApproved) return@LaunchedEffect
+        cloudRepo.observeTableMessages(isStaffOrAdmin = true)
+            .catch { error ->
+                if (error is CancellationException && error.cause == null) throw error
+            }
+            .collect { msgs ->
+                vm.syncTableMessagesFromCloud(
+                    cloudMessages = msgs,
+                    isStaffOrAdmin = true,
+                    openStaffApp = true
+                )
+            }
+    }
 
     LaunchedEffect(Unit) {
         vm.toastMessage.collect { snackbarHostState.showSnackbar(it) }
@@ -289,7 +325,17 @@ private fun StaffSignedInContent(
                         onTestSound = vm::testAlertSound,
                         onBack = { (context as? StaffActivity)?.finish() },
                         onReadLocation = { vm.readLastKnownLocation(context) },
-                        onShareDriverLocation = vm::updateDriverLocation,
+                        onShareDriverLocation = { oid, lat, lng ->
+                            vm.updateDriverLocation(oid, lat, lng)
+                            scope.launch {
+                                cloudRepo.updateCloudDriverLocation(
+                                    orderId = oid,
+                                    driverName = myRequest?.staffName,
+                                    lat = lat,
+                                    lng = lng
+                                )
+                            }
+                        },
                         onAckOrder = { oid, drv ->
                             vm.driverAckOrder(oid, drv)
                         },
@@ -315,7 +361,13 @@ private fun StaffSignedInContent(
                                 )
                             }
                         },
-                        onSendMessage = { oid, ch, txt -> vm.sendOrderMessage(oid, "driver", ch, txt) }
+                        onSendMessage = { oid, ch, txt ->
+                            val docId = cloudRepo.newMessageDocId("d")
+                            vm.sendOrderMessage(oid, "driver", ch, txt, stableCloudLongId(docId))
+                            scope.launch {
+                                cloudRepo.sendCloudOrderMessage(oid, "driver", ch, txt, docId)
+                            }
+                        }
                     )
                 }
 
@@ -331,7 +383,18 @@ private fun StaffSignedInContent(
                             scope.launch { cloudRepo.updateCloudOrderStage(oid, localStageKeyToCloud(stage.key)) }
                         },
                         onClearClosed = vm::clearClosedOrders,
-                        onReplyMessage = vm::replyKitchenMessage
+                        onReplyMessage = { msg, reply ->
+                            vm.replyKitchenMessage(msg, reply)
+                            scope.launch {
+                                vm.resolveTableMsgDocId(msg.id)?.let { docId ->
+                                    cloudRepo.replyCloudTableMessage(
+                                        msgDocId = docId,
+                                        reply = reply,
+                                        repliedBy = myRequest?.staffName ?: "المطبخ"
+                                    )
+                                }
+                            }
+                        }
                     )
                 }
 
@@ -362,14 +425,24 @@ private fun StaffSignedInContent(
                                     orders = orders,
                                     allMessages = allOrderMessages,
                                     drivers = drivers,
+                                    cloudDrivers = cloudDrivers,
+                                    storeLat = localSettings.storeLat ?: 15.3694,
+                                    storeLng = localSettings.storeLng ?: 44.1910,
                                     onBack = { (context as? StaffActivity)?.finish() },
                                     onLogout = ::handleSignOut,
                                     onTestSound = vm::testAlertSound,
                                     onTransfer = { oid, drv, invoice, fee, onRes ->
+                                        val ord = orders.firstOrNull { it.id == oid }
                                         vm.transferOrderToDriver(oid, drv, invoice, fee) { err ->
                                             if (err == null) {
                                                 scope.launch {
-                                                    cloudRepo.updateCloudOrderStage(oid, "assigned", driverName = drv)
+                                                    cloudRepo.updateCloudOrderStage(
+                                                        orderId = oid,
+                                                        newStage = "assigned",
+                                                        driverName = drv,
+                                                        deliveryFee = fee.toLong(),
+                                                        total = ord?.let { (it.subtotal + fee).toLong() }
+                                                    )
                                                 }
                                             }
                                             onRes(err)
@@ -380,7 +453,13 @@ private fun StaffSignedInContent(
                                         scope.launch { cloudRepo.updateCloudOrderStage(oid, localStageKeyToCloud(stage.key)) }
                                     },
                                     onRecordReceipt = vm::recordCashierReceipt,
-                                    onSendMessage = { oid, ch, txt -> vm.sendOrderMessage(oid, "cashier", ch, txt) }
+                                    onSendMessage = { oid, ch, txt ->
+                                        val docId = cloudRepo.newMessageDocId("k")
+                                        vm.sendOrderMessage(oid, "cashier", ch, txt, stableCloudLongId(docId))
+                                        scope.launch {
+                                            cloudRepo.sendCloudOrderMessage(oid, "cashier", ch, txt, docId)
+                                        }
+                                    }
                                 )
                             } else {
                                 KitchenScreen(
@@ -394,7 +473,18 @@ private fun StaffSignedInContent(
                                         scope.launch { cloudRepo.updateCloudOrderStage(oid, localStageKeyToCloud(stage.key)) }
                                     },
                                     onClearClosed = vm::clearClosedOrders,
-                                    onReplyMessage = vm::replyKitchenMessage
+                                    onReplyMessage = { msg, reply ->
+                                        vm.replyKitchenMessage(msg, reply)
+                                        scope.launch {
+                                            vm.resolveTableMsgDocId(msg.id)?.let { docId ->
+                                                cloudRepo.replyCloudTableMessage(
+                                                    msgDocId = docId,
+                                                    reply = reply,
+                                                    repliedBy = myRequest?.staffName ?: "الكاشير"
+                                                )
+                                            }
+                                        }
+                                    }
                                 )
                             }
                         }
