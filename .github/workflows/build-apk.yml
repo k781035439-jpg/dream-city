@@ -80,19 +80,28 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Restore google-services.json from GitHub Secret (if valid)
+      - name: Restore google-services.json from GitHub Secret or fallback path
         shell: bash
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          mkdir -p app
           if [ -n "$GOOGLE_SERVICES_JSON" ] && printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '"mobilesdk_app_id"' && printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '"project_id"'; then
-            mkdir -p app
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
             echo "Wrote valid app/google-services.json from GOOGLE_SERVICES_JSON secret."
-          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            echo "WARNING: GOOGLE_SERVICES_JSON secret is set but invalid ($(printf '%s' "$GOOGLE_SERVICES_JSON" | wc -c) bytes) — skipping overwrite."
-          else
-            echo "GOOGLE_SERVICES_JSON secret is not set."
+          elif [ ! -f app/google-services.json ]; then
+            for CANDIDATE in "google-services.json" "google-services (1).json" "google-services (2).json" "google-services (3).json"; do
+              if [ -f "$CANDIDATE" ] && grep -q '"mobilesdk_app_id"' "$CANDIDATE" && grep -q '"project_id"' "$CANDIDATE"; then
+                cp "$CANDIDATE" app/google-services.json
+                echo "Copied valid $CANDIDATE to app/google-services.json."
+                break
+              fi
+            done
+          fi
+          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "WARNING: GOOGLE_SERVICES_JSON secret is set but invalid ($(printf '%s' "$GOOGLE_SERVICES_JSON" | wc -c) bytes)."
+          elif [ ! -f app/google-services.json ]; then
+            echo "INFO: GOOGLE_SERVICES_JSON secret is not set and no google-services.json found in app/ or repo root."
           fi
 
       - name: Build 3 Separate APKs (Customer, Staff, Admin)
