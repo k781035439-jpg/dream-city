@@ -162,7 +162,7 @@ fun DreamCityLogoBadge(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color(0xFF102119))
+            .background(Color(0xFF0F1D17))
             .border(2.dp, primary, CircleShape),
         contentAlignment = Alignment.Center
     ) {
@@ -491,7 +491,7 @@ fun SplashScreenOverlay(
                         .size(196.dp)
                         .scale(scale.value)
                         .clip(CircleShape)
-                        .background(Color(0xFF102119))
+                        .background(Color(0xFF0F1D17))
                         .border(4.dp, Color(0xFFFFB74D), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
