@@ -142,12 +142,12 @@ fun CategoryDetailScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(178.dp)
-                        .clip(RoundedCornerShape(26.dp))
+                        .height(158.dp)
+                        .clip(RoundedCornerShape(20.dp))
                         .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                            shape = RoundedCornerShape(26.dp)
+                            width = 0.75.dp,
+                            color = MaterialTheme.colorScheme.outline,
+                            shape = RoundedCornerShape(20.dp)
                         )
                         .background(Brush.linearGradient(listOf(visual.startColor, visual.endColor)))
                 ) {
@@ -163,16 +163,16 @@ fun CategoryDetailScreen(
                             .background(
                                 Brush.verticalGradient(
                                     0.0f to Color.Transparent,
-                                    0.46f to Color.Transparent,
-                                    0.76f to Color(0xA613100D),
-                                    1.0f to Color(0xEE13100D)
+                                    0.40f to Color.Transparent,
+                                    0.72f to Color(0x9E0E0E11),
+                                    1.0f to Color(0xEB0E0E11)
                                 )
                             )
                     )
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(14.dp),
+                            .padding(12.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
@@ -188,7 +188,7 @@ fun CategoryDetailScreen(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(androidx.compose.foundation.shape.CircleShape)
-                                        .background(Color(0xC213100D)),
+                                        .background(Color(0xB80E0E11)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -200,29 +200,29 @@ fun CategoryDetailScreen(
                                 }
                             }
                             Surface(
-                                color = Color(0xCC13100D),
-                                shape = RoundedCornerShape(14.dp)
+                                color = Color(0xB80E0E11),
+                                shape = RoundedCornerShape(10.dp)
                             ) {
                                 Text(
                                     text = "${items.size} صنف",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
                         }
-                        Column(modifier = Modifier.padding(horizontal = 6.dp)) {
+                        Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
                             Text(
                                 text = categoryName,
-                                style = MaterialTheme.typography.headlineMedium,
+                                style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
                             )
                             Text(
                                 text = visual.subtitle,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.tertiary
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.85f)
                             )
                         }
                     }
@@ -244,10 +244,10 @@ fun CategoryDetailScreen(
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                             focusedContainerColor = MaterialTheme.colorScheme.surface,
                             unfocusedContainerColor = MaterialTheme.colorScheme.surface
                         ),
@@ -260,7 +260,13 @@ fun CategoryDetailScreen(
                             FilterChip(
                                 selected = selected,
                                 onClick = { sortMode = option },
-                                label = { Text(option, style = MaterialTheme.typography.labelLarge) },
+                                label = {
+                                    Text(
+                                        option,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -269,9 +275,9 @@ fun CategoryDetailScreen(
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = selected,
-                                    borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                    borderColor = MaterialTheme.colorScheme.outline
                                 ),
-                                shape = RoundedCornerShape(20.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("category_sort_$option")

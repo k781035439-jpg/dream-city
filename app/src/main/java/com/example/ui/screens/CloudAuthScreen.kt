@@ -1,15 +1,19 @@
 package com.example.ui.screens
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,17 +28,21 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +73,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.OAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -119,7 +128,7 @@ fun getAppSigningSha1(context: Context): String {
 
 private fun buildAuthDiagnostic(context: Context, detail: String): String {
     val sha1 = getAppSigningSha1(context)
-    val shortDetail = detail.trim().take(180).ifBlank { "بدون تفاصيل إضافية" }
+    val shortDetail = detail.trim().take(200).ifBlank { "بدون تفاصيل إضافية" }
     return "الحزمة: ${context.packageName}\nSHA-1: $sha1\nالتفاصيل: $shortDetail"
 }
 
@@ -152,6 +161,21 @@ fun attemptSilentGoogleSignIn(
         onAuthSuccess()
         return
     }
+    // Complete any pending browser OAuth redirect result from Firebase Auth
+    val pending = Firebase.auth.pendingAuthResult
+    if (pending != null) {
+        pending.addOnSuccessListener { result ->
+            if (result.user != null) {
+                onAuthSuccess()
+            } else {
+                onUnauthenticated()
+            }
+        }.addOnFailureListener {
+            onUnauthenticated()
+        }
+        return
+    }
+
     val activity = context.findActivity() ?: run {
         onUnauthenticated()
         return
@@ -222,6 +246,80 @@ private suspend fun requestGoogleCredentialWithFallback(
     }
 }
 
+/**
+ * Fallback real Google Sign-In via Firebase Auth's web OAuth handler.
+ * Produces a genuine verified Google FirebaseUser (`email_verified == true`)
+ * even on devices where Play Services Credential Manager fails (e.g. 28444 / 12500 / SHA-1 mismatch).
+ */
+fun launchBrowserGoogleSignIn(
+    context: Context,
+    onAuthSuccess: () -> Unit,
+    onAuthError: (AuthErrorInfo) -> Unit
+) {
+    val activity = context.findActivity() ?: run {
+        onAuthError(
+            AuthErrorInfo(
+                userMessage = "تعذر فتح متصفح تسجيل الدخول على هذا الجهاز.",
+                diagnosticText = buildAuthDiagnostic(context, "Activity context not found")
+            )
+        )
+        return
+    }
+    val pending = Firebase.auth.pendingAuthResult
+    if (pending != null) {
+        pending.addOnSuccessListener { result ->
+            if (result.user != null) {
+                Log.i(AUTH_LOG_TAG, "Completed pending browser Google Sign-In")
+                onAuthSuccess()
+            } else {
+                onAuthError(
+                    AuthErrorInfo(
+                        userMessage = "لم يكتمل تسجيل الدخول عبر المتصفح، حاول مجدداً.",
+                        diagnosticText = buildAuthDiagnostic(context, "pendingAuthResult user is null")
+                    )
+                )
+            }
+        }.addOnFailureListener { e ->
+            Log.e(AUTH_LOG_TAG, "Pending browser Google Sign-In failed", e)
+            onAuthError(
+                AuthErrorInfo(
+                    userMessage = "تعذر إكمال تسجيل الدخول عبر المتصفح. تأكد من الاتصال بالإنترنت.",
+                    diagnosticText = buildAuthDiagnostic(context, "${e::class.java.simpleName}: ${e.message.orEmpty()}")
+                )
+            )
+        }
+        return
+    }
+
+    val provider = OAuthProvider.newBuilder("google.com")
+        .addCustomParameter("prompt", "select_account")
+        .build()
+
+    Firebase.auth.startActivityForSignInWithProvider(activity, provider)
+        .addOnSuccessListener { result ->
+            if (result.user != null) {
+                Log.i(AUTH_LOG_TAG, "Browser Google Sign-In succeeded for ${result.user?.email}")
+                onAuthSuccess()
+            } else {
+                onAuthError(
+                    AuthErrorInfo(
+                        userMessage = "لم يتم إرجاع بيانات الحساب من Google.",
+                        diagnosticText = buildAuthDiagnostic(context, "OAuthProvider result.user is null")
+                    )
+                )
+            }
+        }
+        .addOnFailureListener { e ->
+            Log.e(AUTH_LOG_TAG, "Browser Google Sign-In failed", e)
+            onAuthError(
+                AuthErrorInfo(
+                    userMessage = "تعذر تسجيل الدخول عبر المتصفح. تأكد من تفعيل اتصال الإنترنت أو المحاولة بالطريقة الأساسية.",
+                    diagnosticText = buildAuthDiagnostic(context, "${e::class.java.simpleName}: ${e.message.orEmpty()}")
+                )
+            )
+        }
+}
+
 fun launchInteractiveGoogleSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -280,7 +378,7 @@ fun launchInteractiveGoogleSignIn(
                     Log.e(AUTH_LOG_TAG, "Firebase signInWithCredential failed", authEx)
                     onAuthError(
                         AuthErrorInfo(
-                            userMessage = "تعذر ربط حساب Google بـ Firebase. تأكد من الاتصال بالإنترنت وإعدادات Firebase.",
+                            userMessage = "تعذر ربط حساب Google بـ Firebase. جرّب زر «الدخول عبر المتصفح» بالأسفل.",
                             diagnosticText = buildAuthDiagnostic(
                                 context,
                                 "${authEx::class.java.simpleName}: ${authEx.message.orEmpty()}"
@@ -291,7 +389,7 @@ fun launchInteractiveGoogleSignIn(
             } else {
                 onAuthError(
                     AuthErrorInfo(
-                        userMessage = "نوع الحساب المختار غير مدعوم.",
+                        userMessage = "نوع الحساب المختار غير مدعوم. جرّب زر «الدخول عبر المتصفح» بالأسفل.",
                         diagnosticText = buildAuthDiagnostic(context, "Unexpected credential type")
                     )
                 )
@@ -302,7 +400,7 @@ fun launchInteractiveGoogleSignIn(
             if (isLikelyConfigError(detail)) {
                 onAuthError(
                     AuthErrorInfo(
-                        userMessage = "فشل التحقق من إعدادات التطبيق في Firebase. تأكد من تطابق الحزمة وبصمة SHA-1 في نسخة البناء الحالية.",
+                        userMessage = "فشلت الطريقة السريعة على هذا الجهاز. اضغط على «الدخول عبر المتصفح» بالأسفل للدخول مباشرة بحسابك.",
                         diagnosticText = buildAuthDiagnostic(context, detail)
                     )
                 )
@@ -313,7 +411,7 @@ fun launchInteractiveGoogleSignIn(
             Log.e(AUTH_LOG_TAG, "No Google credential available on device", e)
             onAuthError(
                 AuthErrorInfo(
-                    userMessage = "لم يتم العثور على حساب Google متاح في هذا الجهاز. أضف حساب بريد إلكتروني في إعدادات الهاتف ثم حاول مجدداً.",
+                    userMessage = "لم يُعثر على حساب Google جاهز في خدمات الهاتف. اضغط على «الدخول عبر المتصفح» بالأسفل.",
                     diagnosticText = buildAuthDiagnostic(context, "NoCredentialException: ${e.message.orEmpty()}")
                 )
             )
@@ -321,7 +419,7 @@ fun launchInteractiveGoogleSignIn(
             Log.e(AUTH_LOG_TAG, "Credential Manager error: ${e.type} - ${e.message}", e)
             onAuthError(
                 AuthErrorInfo(
-                    userMessage = "تعذر إتمام تسجيل الدخول بـ Google. تأكد من تحديث خدمات Google Play والاتصال بالإنترنت.",
+                    userMessage = "حدث خطأ في خدمات Google بالهاتف. اضغط على «الدخول عبر المتصفح» بالأسفل للدخول مباشرة بحسابك.",
                     diagnosticText = buildAuthDiagnostic(context, "${e.type}: ${e.message.orEmpty()}")
                 )
             )
@@ -331,7 +429,7 @@ fun launchInteractiveGoogleSignIn(
             Log.e(AUTH_LOG_TAG, "Google Sign-In failed", e)
             onAuthError(
                 AuthErrorInfo(
-                    userMessage = e.localizedMessage ?: "تعذر تسجيل الدخول بـ Google، حاول مرة أخرى.",
+                    userMessage = e.localizedMessage ?: "تعذر تسجيل الدخول السريع. جرّب «الدخول عبر المتصفح» بالأسفل.",
                     diagnosticText = buildAuthDiagnostic(
                         context,
                         "${e::class.java.simpleName}: ${e.message.orEmpty()}"
@@ -374,6 +472,7 @@ fun CloudAuthScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     var isLoading by remember { mutableStateOf(false) }
+    var isBrowserLoading by remember { mutableStateOf(false) }
     var errorInfo by remember { mutableStateOf<AuthErrorInfo?>(null) }
 
     LaunchedEffect(Unit) {
@@ -394,22 +493,24 @@ fun CloudAuthScreen(
         contentAlignment = Alignment.Center
     ) {
         Card(
-            shape = RoundedCornerShape(28.dp),
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
+            shape = RoundedCornerShape(26.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(26.dp),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                DreamCityLogoBadge(size = 94.dp)
+                DreamCityLogoBadge(size = 86.dp)
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = appTitle,
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
                 )
                 Text(
@@ -418,17 +519,10 @@ fun CloudAuthScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Icon(
-                    imageVector = Icons.Rounded.CloudDone,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(30.dp)
-                )
 
                 if (initialNotice != null && errorInfo == null) {
                     Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -444,8 +538,8 @@ fun CloudAuthScreen(
 
                 errorInfo?.let { info ->
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -465,7 +559,7 @@ fun CloudAuthScreen(
                             )
                             if (!info.diagnosticText.isNullOrBlank()) {
                                 Surface(
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -480,11 +574,35 @@ fun CloudAuthScreen(
                                         )
                                     }
                                 }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                            cb?.setPrimaryClip(ClipData.newPlainText("DreamCityAuthError", info.diagnosticText))
+                                            Toast.makeText(context, "تم نسخ تفاصيل الخطأ", Toast.LENGTH_SHORT).show()
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.ContentCopy,
+                                            contentDescription = "نسخ التفاصيل",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("نسخ التفاصيل", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Primary: Native Jetpack Credential Manager Google Sign-In
                 Button(
                     onClick = {
                         isLoading = true
@@ -506,11 +624,11 @@ fun CloudAuthScreen(
                             }
                         )
                     },
-                    enabled = !isLoading,
-                    shape = RoundedCornerShape(16.dp),
+                    enabled = !isLoading && !isBrowserLoading,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 54.dp)
+                        .heightIn(min = 52.dp)
                         .testTag("google_sign_in_button")
                 ) {
                     if (isLoading) {
@@ -526,12 +644,74 @@ fun CloudAuthScreen(
                     }
                 }
 
+                // Secondary: Real Firebase Browser OAuth Fallback (works on all devices even when Credential Manager fails)
+                OutlinedButton(
+                    onClick = {
+                        isBrowserLoading = true
+                        errorInfo = null
+                        launchBrowserGoogleSignIn(
+                            context = context,
+                            onAuthSuccess = {
+                                isBrowserLoading = false
+                                onAuthSuccess()
+                            },
+                            onAuthError = { info ->
+                                isBrowserLoading = false
+                                errorInfo = info
+                            }
+                        )
+                    },
+                    enabled = !isLoading && !isBrowserLoading,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (errorInfo != null) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outline
+                    ),
+                    colors = if (errorInfo != null) {
+                        ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                            contentColor = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("google_browser_sign_in_button")
+                ) {
+                    if (isBrowserLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        Icon(
+                            Icons.Rounded.Language,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "الدخول بحساب Google عبر المتصفح",
+                            style = MaterialTheme.typography.titleSmall,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
                 if (!secondaryActionLabel.isNullOrBlank() && onSecondaryAction != null) {
-                    OutlinedButton(
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    )
+                    TextButton(
                         onClick = onSecondaryAction,
-                        enabled = !isLoading,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                        enabled = !isLoading && !isBrowserLoading,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)

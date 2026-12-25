@@ -19,15 +19,15 @@ import com.example.data.model.ThemeMode
 
 private val NightColorScheme = darkColorScheme(
     primary = RoyalAmber,
-    onPrimary = Color(0xFF1B1204),
-    primaryContainer = Color(0xFF332614),
+    onPrimary = Color(0xFF141008),
+    primaryContainer = Color(0xFF2A2214),
     onPrimaryContainer = WarmGold,
     secondary = BrandEmerald,
     onSecondary = Color(0xFF042111),
-    secondaryContainer = Color(0xFF142D1E),
+    secondaryContainer = Color(0xFF11291B),
     onSecondaryContainer = BrandEmeraldLight,
     tertiary = WarmGold,
-    onTertiary = Color(0xFF1B1204),
+    onTertiary = Color(0xFF141008),
     background = ObsidianInk,
     onBackground = ChampagneWhite,
     surface = CharcoalSurface,
@@ -35,7 +35,7 @@ private val NightColorScheme = darkColorScheme(
     surfaceVariant = CharcoalElevated,
     onSurfaceVariant = SandMist,
     outline = AmberOutline,
-    outlineVariant = Color(0x18F5E6D3),
+    outlineVariant = Color(0x14FFFFFF),
     error = StatusDanger,
     onError = Color.White
 )
@@ -43,13 +43,13 @@ private val NightColorScheme = darkColorScheme(
 private val DayColorScheme = lightColorScheme(
     primary = EmeraldPrimary,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFAEBD6),
-    onPrimaryContainer = Color(0xFF663300),
+    primaryContainer = Color(0xFFF6ECD8),
+    onPrimaryContainer = Color(0xFF5A3B08),
     secondary = BurnishedGold,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD9F7E6),
-    onSecondaryContainer = Color(0xFF0E4D29),
-    tertiary = Color(0xFFD98B2B),
+    secondaryContainer = Color(0xFFDCFCE7),
+    onSecondaryContainer = Color(0xFF14532D),
+    tertiary = Color(0xFFC9912E),
     onTertiary = Color.White,
     background = CreamBackground,
     onBackground = EspressoText,
@@ -58,15 +58,15 @@ private val DayColorScheme = lightColorScheme(
     surfaceVariant = CreamElevated,
     onSurfaceVariant = OliveMuted,
     outline = CreamOutline,
-    outlineVariant = Color(0x141C1611),
+    outlineVariant = Color(0x0F000000),
     error = StatusDanger,
     onError = Color.White
 )
 
 private val PartyColorScheme = darkColorScheme(
     primary = PartyGold,
-    onPrimary = Color(0xFF1C1304),
-    primaryContainer = Color(0xFF352614),
+    onPrimary = Color(0xFF1A1406),
+    primaryContainer = Color(0xFF2E2418),
     onPrimaryContainer = PartyGoldSoft,
     secondary = PartyWine,
     onSecondary = Color(0xFF04201C),
@@ -81,7 +81,7 @@ private val PartyColorScheme = darkColorScheme(
     surfaceVariant = BurgundyElevated,
     onSurfaceVariant = PartyMist,
     outline = PartyOutline,
-    outlineVariant = Color(0x1AFDE9B4),
+    outlineVariant = Color(0x14F5E6C8),
     error = StatusDanger,
     onError = Color.White
 )
@@ -89,8 +89,8 @@ private val PartyColorScheme = darkColorScheme(
 val DreamCityShapes = Shapes(
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(26.dp)
 )
 
 @Composable

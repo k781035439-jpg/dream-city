@@ -82,13 +82,38 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Restore google-services.json from GitHub Secret or fallback path
+      - name: Restore google-services.json (prefer copy containing debug SHA-1)
         shell: bash
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           mkdir -p app
+          REPO_VALID=0
+          REPO_HAS_SHA=0
+          if [ -f app/google-services.json ] && grep -q '"mobilesdk_app_id"' app/google-services.json && grep -q '"project_id"' app/google-services.json; then
+            REPO_VALID=1
+            if [ -n "${DEBUG_SHA1_LOWER:-}" ] && grep -iq "$DEBUG_SHA1_LOWER" app/google-services.json; then
+              REPO_HAS_SHA=1
+            fi
+          fi
+
+          SECRET_VALID=0
+          SECRET_HAS_SHA=0
           if [ -n "$GOOGLE_SERVICES_JSON" ] && printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '"mobilesdk_app_id"' && printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '"project_id"'; then
+            SECRET_VALID=1
+            if [ -n "${DEBUG_SHA1_LOWER:-}" ] && printf '%s' "$GOOGLE_SERVICES_JSON" | grep -iq "$DEBUG_SHA1_LOWER"; then
+              SECRET_HAS_SHA=1
+            fi
+          fi
+
+          if [ "$REPO_HAS_SHA" -eq 1 ]; then
+            echo "Keeping repo app/google-services.json (valid and contains debug SHA-1 $DEBUG_SHA1_LOWER)."
+          elif [ "$SECRET_HAS_SHA" -eq 1 ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Wrote app/google-services.json from GOOGLE_SERVICES_JSON secret (contains debug SHA-1)."
+          elif [ "$REPO_VALID" -eq 1 ]; then
+            echo "Keeping valid repo app/google-services.json (warning: debug SHA-1 not found in either copy)."
+          elif [ "$SECRET_VALID" -eq 1 ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
             echo "Wrote valid app/google-services.json from GOOGLE_SERVICES_JSON secret."
           elif [ ! -f app/google-services.json ]; then
@@ -99,11 +124,6 @@ jobs:
                 break
               fi
             done
-          fi
-          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            echo "WARNING: GOOGLE_SERVICES_JSON secret is set but invalid ($(printf '%s' "$GOOGLE_SERVICES_JSON" | wc -c) bytes)."
-          elif [ ! -f app/google-services.json ]; then
-            echo "INFO: GOOGLE_SERVICES_JSON secret is not set and no google-services.json found in app/ or repo root."
           fi
 
       - name: Build 3 Separate APKs (Customer, Staff, Admin)

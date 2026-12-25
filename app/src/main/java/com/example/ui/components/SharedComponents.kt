@@ -123,7 +123,7 @@ fun AtmosphereBackground(
 ) {
     val bg = MaterialTheme.colorScheme.background
     val onBg = MaterialTheme.colorScheme.onBackground
-    val glowPrimary = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+    val glowPrimary = MaterialTheme.colorScheme.primary.copy(alpha = 0.035f)
 
     Box(
         modifier = modifier
@@ -726,17 +726,16 @@ fun CategoryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val visual = remember(categoryName) { DreamCityCatalog.visualFor(categoryName) }
     val drawableRes = remember(categoryName) { categoryFoodDrawableRes(categoryName) }
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1.06f)
+            .aspectRatio(1.12f)
             .testTag("category_card_$categoryName")
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -752,70 +751,41 @@ fun CategoryCard(
                     .background(
                         Brush.verticalGradient(
                             0.0f to Color.Transparent,
-                            0.50f to Color.Transparent,
-                            0.76f to Color(0x9913100D),
-                            1.0f to Color(0xEA13100D)
+                            0.42f to Color.Transparent,
+                            0.74f to Color(0x9E0E0E11),
+                            1.0f to Color(0xEB0E0E11)
                         )
                     )
             )
-            Box(
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(10.dp)
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 11.dp)
             ) {
+                Text(
+                    text = categoryName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 19.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 Surface(
-                    color = Color(0xC713100D),
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.align(Alignment.TopEnd)
+                    color = Color.White.copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = "$itemCount صنف",
+                        text = "$itemCount",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xB813100D))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.30f), CircleShape)
-                        .align(Alignment.TopStart),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = visual.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                ) {
-                    Text(
-                        text = categoryName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 20.sp
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = visual.subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.82f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
             }
@@ -832,10 +802,10 @@ fun DishCard(
 ) {
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = modifier
             .fillMaxWidth()
             .testTag("dish_card_${item.id}")
@@ -844,25 +814,25 @@ fun DishCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(148.dp)
-                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                    .height(142.dp)
+                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
             ) {
                 DishImage(
                     imagePath = item.imageUri,
                     category = item.category,
                     contentDescription = item.name,
                     dishName = item.name,
-                    iconSize = 40.dp,
+                    iconSize = 38.dp,
                     modifier = Modifier.fillMaxSize()
                 )
                 if (!item.isAvailable) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.62f)),
+                            .background(Color.Black.copy(alpha = 0.6f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Surface(color = StatusDanger, shape = RoundedCornerShape(12.dp)) {
+                        Surface(color = StatusDanger, shape = RoundedCornerShape(10.dp)) {
                             Text(
                                 text = "غير متوفر",
                                 style = MaterialTheme.typography.labelSmall,
@@ -872,41 +842,20 @@ fun DishCard(
                             )
                         }
                     }
-                } else {
-                    if (item.tags.isNotEmpty()) {
-                        val primaryTag = item.tags.first()
-                        val isGoldTag = primaryTag == "مميز" || primaryTag == "يمني أصيل"
-                        Surface(
-                            color = if (isGoldTag) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.62f),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(7.dp)
-                        ) {
-                            Text(
-                                text = primaryTag,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isGoldTag) MaterialTheme.colorScheme.onPrimary else Color.White,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
+                } else if (item.isPopular || item.tags.contains("مميز")) {
                     Surface(
-                        color = Color(0xB813100D),
-                        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.22f)),
-                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(7.dp)
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
                     ) {
                         Text(
-                            text = item.category,
+                            text = "مميز",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFFAF6F0),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -914,25 +863,24 @@ fun DishCard(
             val subtitleText = remember(item.description, item.name, item.category) {
                 item.description.ifBlank { dishSubtitleHint(item.name, item.category) }
             }
-            Column(modifier = Modifier.padding(start = 11.dp, end = 6.dp, top = 8.dp, bottom = 6.dp)) {
+            Column(modifier = Modifier.padding(start = 11.dp, end = 4.dp, top = 9.dp, bottom = 5.dp)) {
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    lineHeight = 19.sp,
-                    modifier = Modifier.padding(end = 5.dp)
+                    modifier = Modifier.padding(end = 7.dp)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitleText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 5.dp)
+                    modifier = Modifier.padding(end = 7.dp)
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
@@ -954,7 +902,7 @@ fun DishCard(
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
-                                .clip(CircleShape)
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(
                                     if (item.isAvailable) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.surfaceVariant
@@ -966,7 +914,7 @@ fun DishCard(
                                 contentDescription = "إضافة ${item.name}",
                                 tint = if (item.isAvailable) MaterialTheme.colorScheme.onPrimary
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
@@ -1065,65 +1013,71 @@ fun DreamCityBottomBar(
     onSelectTab: (CustomerTab) -> Unit
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-        tonalElevation = 10.dp,
-        shadowElevation = 12.dp,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        NavigationBar(
-            containerColor = Color.Transparent,
-            tonalElevation = 0.dp,
-            modifier = Modifier.navigationBarsPadding()
-        ) {
-        val items = listOf(
-            Triple(CustomerTab.HOME, "الرئيسية", Icons.Rounded.Home),
-            Triple(CustomerTab.CATEGORIES, "الأقسام", Icons.Rounded.GridView),
-            Triple(CustomerTab.SMART_PICKER, "اختار لي", Icons.Rounded.AutoAwesome),
-            Triple(CustomerTab.CART, "السلة", Icons.Rounded.ShoppingCart),
-            Triple(CustomerTab.ORDERS, "طلباتي", Icons.Rounded.Inventory2)
-        )
-        items.forEach { (tab, label, icon) ->
-            val selected = currentTab == tab
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onSelectTab(tab) },
-                icon = {
-                    if (tab == CustomerTab.CART && cartCount > 0) {
-                        BadgedBox(
-                            badge = {
-                                Badge(
-                                    containerColor = BrandOrange,
-                                    contentColor = Color.White
-                                ) {
-                                    Text(if (cartCount > 99) "99+" else "$cartCount")
-                                }
-                            }
-                        ) {
-                            Icon(imageVector = icon, contentDescription = label)
-                        }
-                    } else {
-                        Icon(imageVector = icon, contentDescription = label)
-                    }
-                },
-                label = {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.primary,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
-                modifier = Modifier.testTag("nav_${tab.name.lowercase()}")
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.75.dp)
+                    .background(MaterialTheme.colorScheme.outline)
             )
-        }
+            NavigationBar(
+                containerColor = Color.Transparent,
+                tonalElevation = 0.dp,
+                modifier = Modifier.navigationBarsPadding()
+            ) {
+                val items = listOf(
+                    Triple(CustomerTab.HOME, "الرئيسية", Icons.Rounded.Home),
+                    Triple(CustomerTab.CATEGORIES, "الأقسام", Icons.Rounded.GridView),
+                    Triple(CustomerTab.SMART_PICKER, "اختار لي", Icons.Rounded.AutoAwesome),
+                    Triple(CustomerTab.CART, "السلة", Icons.Rounded.ShoppingCart),
+                    Triple(CustomerTab.ORDERS, "طلباتي", Icons.Rounded.Inventory2)
+                )
+                items.forEach { (tab, label, icon) ->
+                    val selected = currentTab == tab
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { onSelectTab(tab) },
+                        icon = {
+                            if (tab == CustomerTab.CART && cartCount > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ) {
+                                            Text(if (cartCount > 99) "99+" else "$cartCount")
+                                        }
+                                    }
+                                ) {
+                                    Icon(imageVector = icon, contentDescription = label)
+                                }
+                            } else {
+                                Icon(imageVector = icon, contentDescription = label)
+                            }
+                        },
+                        label = {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        modifier = Modifier.testTag("nav_${tab.name.lowercase()}")
+                    )
+                }
+            }
         }
     }
 }

@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,23 +28,14 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeliveryDining
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.RestaurantMenu
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -61,7 +51,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,7 +76,6 @@ import com.example.data.model.ThemeMode
 import com.example.data.model.TimeOfferItem
 import com.example.ui.components.CategoryCard
 import com.example.ui.components.DishCard
-import com.example.ui.components.DishImage
 import com.example.ui.components.DreamCityLogoBadge
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.SectionHeader
@@ -96,16 +84,14 @@ import com.example.ui.theme.StatusSuccess
 import com.example.util.ExternalIntents
 import com.example.util.FormatAndJson
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
-private data class HeroBannerData(
+private data class HomeHeroSlide(
     val badge: String,
     val title: String,
     val subtitle: String,
     val ctaLabel: String,
     val imageRes: Int,
-    val icon: ImageVector,
-    val onActionType: Int
+    val targetCategory: String?
 )
 
 @Composable
@@ -130,57 +116,43 @@ fun HomeScreen(
     onAddToCart: (MenuItemEntity) -> Unit
 ) {
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val isFiltering = searchQuery.isNotBlank() || selectedTag != "الكل"
 
-    val heroBanners = remember(settings.restaurantName, settings.tagline, activeTimeOffers) {
+    val heroSlides = remember(settings.restaurantName, settings.tagline, activeTimeOffers) {
         listOf(
-            HeroBannerData(
-                badge = "أصالة يمنية",
+            HomeHeroSlide(
+                badge = "مطبخ يمني أصيل",
                 title = settings.restaurantName,
-                subtitle = settings.tagline.ifBlank { "مندي وسلتة وحنيذ يومياً طازج من التنور" },
-                ctaLabel = "تصفح المنيو",
+                subtitle = settings.tagline.ifBlank { "مندي وسلتة وحنيذ طازج يومياً من التنور" },
+                ctaLabel = "تصفح الأكلات اليمنية",
                 imageRes = R.drawable.img_yemeni_hero_feast,
-                icon = Icons.Rounded.RestaurantMenu,
-                onActionType = 0
+                targetCategory = "أكلات يمنية أصيلة"
             ),
-            HeroBannerData(
+            HomeHeroSlide(
                 badge = activeTimeOffers.firstOrNull()?.title ?: "عرض اليوم",
                 title = activeTimeOffers.firstOrNull()?.text ?: "مندي لحم ودجاج على أصوله",
                 subtitle = "نكهة الزعفران والهيل والفحم الطبيعي",
-                ctaLabel = "اطلب الآن",
+                ctaLabel = "اكتشف قسم الأرز",
                 imageRes = R.drawable.img_yemeni_mandi,
-                icon = Icons.Rounded.LocalOffer,
-                onActionType = 1
+                targetCategory = "أرز"
             ),
-            HeroBannerData(
-                badge = "توصيل سريع",
-                title = "سلتة وفحسة ساخنة لباب بيتك",
-                subtitle = "تابع طلبك لحظياً وتواصل مع السائق والمحاسب",
-                ctaLabel = "اختر وجبتك",
-                imageRes = R.drawable.img_yemeni_saltah,
-                icon = Icons.Rounded.DeliveryDining,
-                onActionType = 2
+            HomeHeroSlide(
+                badge = "مشويات طازجة",
+                title = "تشكيلة مشاوي على الفحم",
+                subtitle = "كباب وأوصال وشيش طاووق محضرة يومياً",
+                ctaLabel = "اطلب الآن",
+                imageRes = R.drawable.img_yemeni_grills,
+                targetCategory = "لحوم ودجاج ومشويات"
             )
         )
     }
 
-    val signatureDish = remember(popularItems) {
-        popularItems.firstOrNull {
-            it.isAvailable && (
-                it.name.contains("مندي") || it.name.contains("سلتة") ||
-                    it.name.contains("سلته") || it.name.contains("فحسة") ||
-                    it.name.contains("حنيذ") || it.name.contains("عريكة")
-                )
-        } ?: popularItems.firstOrNull { it.isAvailable }
-    }
-
-    val pagerState = rememberPagerState(pageCount = { heroBanners.size })
+    val pagerState = rememberPagerState(pageCount = { heroSlides.size })
     LaunchedEffect(Unit) {
         while (true) {
-            delay(4800)
-            val next = (pagerState.currentPage + 1) % heroBanners.size
+            delay(5000)
+            val next = (pagerState.currentPage + 1) % heroSlides.size
             pagerState.animateScrollToPage(next)
         }
     }
@@ -190,103 +162,95 @@ fun HomeScreen(
 
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            // Modern Floating Brand Header
+            // 1. Clean Frameless Top Header
             item {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    tonalElevation = 1.dp,
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            DreamCityLogoBadge(size = 46.dp)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
+                        DreamCityLogoBadge(size = 42.dp)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = settings.restaurantName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(StatusSuccess)
+                                )
                                 Text(
-                                    text = settings.restaurantName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    text = if (settings.deliveryEnabled) "مفتوح الآن • توصيل متاح" else "مفتوح الآن",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .clip(CircleShape)
-                                            .background(StatusSuccess)
-                                    )
-                                    Text(
-                                        text = if (settings.deliveryEnabled) "مفتوح الآن • توصيل متاح" else "مفتوح الآن",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                             }
                         }
+                    }
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            HeaderIconCircleButton(
-                                icon = Icons.Rounded.Share,
-                                contentDescription = "مشاركة رابط المنيو",
-                                tint = MaterialTheme.colorScheme.primary,
-                                tag = "share_menu_link_button",
-                                onClick = {
-                                    val waPart = if (settings.whatsappNumber.isNotBlank()) {
-                                        "?wa=${settings.whatsappNumber.filter { it.isDigit() }}"
-                                    } else ""
-                                    val link = DEFAULT_WEB_MENU_URL + waPart
-                                    ExternalIntents.shareText(
-                                        context,
-                                        "مشاركة رابط المنيو",
-                                        "تصفح منيو ${settings.restaurantName} واطلب مباشرة من الرابط (بدون الحاجة لتثبيت التطبيق):\n$link"
-                                    )
-                                }
-                            )
-                            HeaderIconCircleButton(
-                                icon = Icons.Rounded.Palette,
-                                contentDescription = "تغيير الجو (${themeMode.labelAr})",
-                                tint = MaterialTheme.colorScheme.primary,
-                                tag = "theme_toggle_button",
-                                onClick = onCycleTheme
-                            )
-                            HeaderIconCircleButton(
-                                icon = Icons.Rounded.ChatBubbleOutline,
-                                contentDescription = "راسل الكاشير",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                tag = "table_chat_button",
-                                onClick = onOpenTableChat
-                            )
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
+                        MinimalHeaderIcon(
+                            icon = Icons.Rounded.Share,
+                            contentDescription = "مشاركة رابط المنيو",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            tag = "share_menu_link_button",
+                            onClick = {
+                                val waPart = if (settings.whatsappNumber.isNotBlank()) {
+                                    "?wa=${settings.whatsappNumber.filter { it.isDigit() }}"
+                                } else ""
+                                val link = DEFAULT_WEB_MENU_URL + waPart
+                                ExternalIntents.shareText(
+                                    context,
+                                    "مشاركة رابط المنيو",
+                                    "تصفح منيو ${settings.restaurantName} واطلب مباشرة من الرابط:\n$link"
+                                )
+                            }
+                        )
+                        MinimalHeaderIcon(
+                            icon = Icons.Rounded.Palette,
+                            contentDescription = "تغيير المظهر (${themeMode.labelAr})",
+                            tint = MaterialTheme.colorScheme.primary,
+                            tag = "theme_toggle_button",
+                            onClick = onCycleTheme
+                        )
+                        MinimalHeaderIcon(
+                            icon = Icons.Rounded.ChatBubbleOutline,
+                            contentDescription = "راسل المطعم",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            tag = "table_chat_button",
+                            onClick = onOpenTableChat
+                        )
                     }
                 }
             }
 
-            // Sleek Search Input + Visual Filter Chips
+            // 2. Clean Search Field + Compact Filter Chips
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -294,8 +258,9 @@ fun HomeScreen(
                         onValueChange = onSearchChange,
                         placeholder = {
                             Text(
-                                text = "ابحث عن مندي، سلتة، عريكة، عصير…",
+                                text = "ابحث عن مندي، سلتة، مشويات، عصير…",
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -304,7 +269,7 @@ fun HomeScreen(
                             Icon(
                                 Icons.Rounded.Search,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
                         trailingIcon = {
@@ -315,10 +280,10 @@ fun HomeScreen(
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(30.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                             focusedContainerColor = MaterialTheme.colorScheme.surface,
                             unfocusedContainerColor = MaterialTheme.colorScheme.surface
                         ),
@@ -337,7 +302,8 @@ fun HomeScreen(
                                 label = {
                                     Text(
                                         text = tag,
-                                        style = MaterialTheme.typography.labelLarge
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
@@ -348,9 +314,9 @@ fun HomeScreen(
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = selected,
-                                    borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                    borderColor = MaterialTheme.colorScheme.outline
                                 ),
-                                shape = RoundedCornerShape(22.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("filter_chip_$tag")
@@ -362,14 +328,14 @@ fun HomeScreen(
 
             if (isFiltering) {
                 item {
-                    SectionHeader(title = "النتائج (${filteredItems.size})")
+                    SectionHeader(title = "نتائج البحث (${filteredItems.size})")
                 }
                 if (filteredItems.isEmpty()) {
                     item {
                         EmptyStateView(
                             icon = Icons.Rounded.SearchOff,
-                            title = "ما لقينا وجبة بهالمواصفات",
-                            subtitle = "جرّب كلمة بحث ثانية أو اختر فلتر «الكل»",
+                            title = "لم نجد وجبة مطابقة",
+                            subtitle = "جرّب كلمة أخرى أو اختر «الكل»",
                             actionLabel = "إعادة ضبط البحث",
                             onAction = {
                                 onSearchChange("")
@@ -399,7 +365,7 @@ fun HomeScreen(
                     }
                 }
             } else {
-                // Full-Bleed Real Food Photography Hero Carousel
+                // 3. Refined Editorial Hero Banner
                 item {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         HorizontalPager(
@@ -407,103 +373,87 @@ fun HomeScreen(
                             pageSpacing = 12.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(206.dp)
+                                .height(184.dp)
                         ) { page ->
-                            val banner = heroBanners[page]
+                            val slide = heroSlides[page]
                             Card(
-                                shape = RoundedCornerShape(26.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                                shape = RoundedCornerShape(20.dp),
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clickable {
-                                        when (banner.onActionType) {
-                                            0 -> scope.launch { listState.animateScrollToItem(8) }
-                                            1 -> onOpenCategory("أرز")
-                                            else -> onOpenCategory("لحوم ودجاج ومشويات")
+                                        val cat = slide.targetCategory
+                                        if (cat != null && categoriesWithCount.any { it.first == cat }) {
+                                            onOpenCategory(cat)
                                         }
                                     }
                             ) {
                                 Box(modifier = Modifier.fillMaxSize()) {
                                     Image(
-                                        painter = painterResource(id = banner.imageRes),
-                                        contentDescription = banner.title,
+                                        painter = painterResource(id = slide.imageRes),
+                                        contentDescription = slide.title,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
-                                    // Crisp directional espresso scrim strictly behind Arabic typography
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .background(
                                                 Brush.horizontalGradient(
                                                     0.0f to Color.Transparent,
-                                                    0.42f to Color.Transparent,
-                                                    0.74f to Color(0x9913100D),
-                                                    1.0f to Color(0xE613100D)
+                                                    0.38f to Color(0x400E0E11),
+                                                    0.72f to Color(0xBB0E0E11),
+                                                    1.0f to Color(0xEB0E0E11)
                                                 )
                                             )
                                     )
-
                                     Column(
                                         verticalArrangement = Arrangement.SpaceBetween,
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .padding(18.dp)
+                                            .padding(16.dp)
                                     ) {
                                         Surface(
                                             color = MaterialTheme.colorScheme.primary,
-                                            shape = RoundedCornerShape(16.dp)
+                                            shape = RoundedCornerShape(8.dp)
                                         ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = banner.icon,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFF17110A),
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Text(
-                                                    text = banner.badge,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color(0xFF17110A)
-                                                )
-                                            }
-                                        }
-
-                                        Column(modifier = Modifier.fillMaxWidth(0.9f)) {
                                             Text(
-                                                text = banner.title,
-                                                style = MaterialTheme.typography.headlineSmall,
+                                                text = slide.badge,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.ExtraBold,
-                                                color = Color(0xFFFFFAF0),
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                lineHeight = 25.sp
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                             )
-                                            Spacer(modifier = Modifier.height(4.dp))
+                                        }
+                                        Column(modifier = Modifier.fillMaxWidth(0.86f)) {
                                             Text(
-                                                text = banner.subtitle,
+                                                text = slide.title,
+                                                style = MaterialTheme.typography.titleLarge,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = slide.subtitle,
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = Color(0xFFFFDF9B),
+                                                color = Color.White.copy(alpha = 0.85f),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Spacer(modifier = Modifier.height(10.dp))
                                             Surface(
-                                                color = Color.White.copy(alpha = 0.94f),
-                                                shape = RoundedCornerShape(20.dp)
+                                                color = Color.White,
+                                                shape = RoundedCornerShape(10.dp)
                                             ) {
                                                 Text(
-                                                    text = banner.ctaLabel,
-                                                    style = MaterialTheme.typography.labelMedium,
+                                                    text = slide.ctaLabel,
+                                                    style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.ExtraBold,
-                                                    color = Color(0xFF17110A),
-                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                                    color = Color(0xFF141416),
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                                                 )
                                             }
                                         }
@@ -512,21 +462,21 @@ fun HomeScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            repeat(heroBanners.size) { index ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            repeat(heroSlides.size) { index ->
                                 val active = pagerState.currentPage == index
                                 val dotWidth by animateDpAsState(
-                                    targetValue = if (active) 24.dp else 7.dp,
-                                    label = "hero_dot_width"
+                                    targetValue = if (active) 20.dp else 6.dp,
+                                    label = "hero_dot"
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .height(6.dp)
+                                        .height(5.dp)
                                         .width(dotWidth)
                                         .clip(CircleShape)
                                         .background(
                                             if (active) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                                         )
                                 )
                             }
@@ -534,12 +484,12 @@ fun HomeScreen(
                     }
                 }
 
-                // Story-Style Quick Category Photo Bubbles
+                // 4. Clean Quick Category Strip (Rounded Square Thumbnails)
                 if (categoriesWithCount.isNotEmpty()) {
                     item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(categoriesWithCount, key = { it.first }) { (catName, _) ->
-                                CategoryStoryBubble(
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(categoriesWithCount, key = { "quick_${it.first}" }) { (catName, _) ->
+                                QuickCategoryChip(
                                     categoryName = catName,
                                     onClick = { onOpenCategory(catName) }
                                 )
@@ -548,104 +498,61 @@ fun HomeScreen(
                     }
                 }
 
-                // Compact Quick Action Pills
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CompactActionPill(
-                            title = "الأكثر طلباً",
-                            icon = Icons.Rounded.LocalFireDepartment,
-                            accent = MaterialTheme.colorScheme.primary,
-                            onClick = { scope.launch { listState.animateScrollToItem(6) } },
-                            modifier = Modifier.weight(1f)
-                        )
-                        CompactActionPill(
-                            title = "اختار لي",
-                            icon = Icons.Rounded.AutoAwesome,
-                            accent = MaterialTheme.colorScheme.secondary,
-                            onClick = onOpenSmartPicker,
-                            modifier = Modifier.weight(1f)
-                        )
-                        CompactActionPill(
-                            title = "الأقسام",
-                            icon = Icons.Rounded.GridView,
-                            accent = MaterialTheme.colorScheme.tertiary,
-                            onClick = { scope.launch { listState.animateScrollToItem(8) } },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                // Offers Strip (shows ALL time offers + ALL permanent offers)
+                // 5. Tidy Offers Strip
                 val allTimeOffers = if (timeOffers.isNotEmpty()) timeOffers else activeTimeOffers
-                if (allTimeOffers.isNotEmpty() || offers.isNotEmpty()) {
+                if (offers.isNotEmpty() || allTimeOffers.isNotEmpty()) {
                     item {
-                        SectionHeader(title = "العروض المتوفرة (${offers.size + allTimeOffers.size})")
-                    }
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(offers) { o ->
-                                OfferEditorialCard(
-                                    title = o.title,
-                                    text = o.text,
-                                    isTimeOffer = false,
-                                    badgeLabel = "عرض مميز",
-                                    isActive = true,
-                                    onClick = { onOpenCategory("أكلات يمنية أصيلة") }
-                                )
-                            }
-                            items(allTimeOffers) { o ->
-                                val isActiveNow = activeTimeOffers.any {
-                                    it.title == o.title && it.fromHour == o.fromHour && it.toHour == o.toHour
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SectionHeader(title = "العروض المتاحة")
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(offers) { o ->
+                                    CleanOfferCard(
+                                        title = o.title,
+                                        text = o.text,
+                                        badgeLabel = "عرض مميز",
+                                        isActive = true,
+                                        onClick = { onOpenCategory("أكلات يمنية أصيلة") }
+                                    )
                                 }
-                                OfferEditorialCard(
-                                    title = o.title,
-                                    text = o.text,
-                                    isTimeOffer = true,
-                                    badgeLabel = if (isActiveNow) "متاح الآن" else "${o.fromHour}:00 - ${o.toHour}:00",
-                                    isActive = isActiveNow,
-                                    onClick = { onOpenCategory("أكلات يمنية أصيلة") }
-                                )
+                                items(allTimeOffers) { o ->
+                                    val isActiveNow = activeTimeOffers.any {
+                                        it.title == o.title && it.fromHour == o.fromHour && it.toHour == o.toHour
+                                    }
+                                    CleanOfferCard(
+                                        title = o.title,
+                                        text = o.text,
+                                        badgeLabel = if (isActiveNow) "متاح الآن" else "${o.fromHour}:00 - ${o.toHour}:00",
+                                        isActive = isActiveNow,
+                                        onClick = { onOpenCategory("أكلات يمنية أصيلة") }
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // Signature Yemeni Spotlight Dish
-                if (signatureDish != null) {
-                    item {
-                        SignatureDishSpotlightCard(
-                            dish = signatureDish,
-                            onClick = { onDishClick(signatureDish) },
-                            onAddClick = { onAddToCart(signatureDish) }
-                        )
-                    }
-                }
-
-                // Popular Dishes Horizontal Rail
+                // 6. Popular Dishes Rail (Unobstructed Food Photography Cards)
                 if (popularItems.isNotEmpty()) {
                     item {
-                        SectionHeader(title = "الأكثر طلباً")
-                    }
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(popularItems, key = { it.id }) { dish ->
-                                DishCard(
-                                    item = dish,
-                                    onClick = { onDishClick(dish) },
-                                    onAddClick = { onAddToCart(dish) },
-                                    modifier = Modifier.width(178.dp)
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SectionHeader(title = "الأكثر طلباً")
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(popularItems, key = { "pop_${it.id}" }) { dish ->
+                                    DishCard(
+                                        item = dish,
+                                        onClick = { onDishClick(dish) },
+                                        onAddClick = { onAddToCart(dish) },
+                                        modifier = Modifier.width(172.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // Full Menu Categories Grid
+                // 7. Organized 2-Column Menu Categories Grid
                 item {
-                    SectionHeader(title = "استكشف الأقسام (${categoriesWithCount.size})")
+                    SectionHeader(title = "أقسام المنيو (${categoriesWithCount.size})")
                 }
                 val catRows = categoriesWithCount.chunked(columns)
                 items(catRows) { rowCats ->
@@ -667,35 +574,86 @@ fun HomeScreen(
                     }
                 }
 
-                // Refined Footer
+                // 8. Sleek Smart Picker Callout
                 item {
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp)
+                        onClick = onOpenSmartPicker,
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(vertical = 16.dp, horizontal = 12.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
                         ) {
-                            Text(
-                                text = "شكراً لاختياركم ${settings.restaurantName}",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "المظهر: ${themeMode.labelAr} • ${FormatAndJson.formatArabicDate()}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.primary),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = "محتار وش تطلب؟",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "دعنا نختار لك وجبة متكاملة حسب ذوقك وميزانيتك",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Icon(
+                                Icons.Rounded.ChevronLeft,
+                                contentDescription = "فتح اختار لي",
+                                tint = MaterialTheme.colorScheme.primary
                             )
                         }
+                    }
+                }
+
+                // 9. Minimal Footer
+                item {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "شكراً لاختياركم ${settings.restaurantName}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "${themeMode.labelAr} • ${FormatAndJson.formatArabicDate()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
@@ -704,7 +662,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HeaderIconCircleButton(
+private fun MinimalHeaderIcon(
     icon: ImageVector,
     contentDescription: String,
     tint: Color,
@@ -715,254 +673,71 @@ private fun HeaderIconCircleButton(
         onClick = onClick,
         modifier = Modifier.testTag(tag)
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = tint,
-                modifier = Modifier.size(19.dp)
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
 
 @Composable
-private fun CategoryStoryBubble(
+private fun QuickCategoryChip(
     categoryName: String,
     onClick: () -> Unit
 ) {
     val imgRes = remember(categoryName) { categoryFoodDrawableRes(categoryName) }
     val shortLabel = remember(categoryName) {
         categoryName
-            .replace("أكلات يمنية أصيلة", "أكلات يمنية")
-            .replace("لحوم ودجاج ومشويات", "مشويات ولحوم")
-            .replace("أطباق عربية وشوربات", "إدامات وشوربة")
+            .replace("أكلات يمنية أصيلة", "يمنية")
+            .replace("لحوم ودجاج ومشويات", "مشويات")
+            .replace("أطباق عربية وشوربات", "شوربات")
             .replace("بيتزا وبرجر وسندوتشات", "بيتزا وبرجر")
             .replace("حلويات ومثلجات", "حلويات")
-            .replace("شاورما وبروست", "بروست وشاورما")
+            .replace("شاورما وبروست", "بروست")
             .replace("فتة ومخبوزات", "فتة وملوح")
     }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .width(74.dp)
-            .clickable(onClick = onClick)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.heightIn(min = 48.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(66.dp)
-                .clip(CircleShape)
-                .border(
-                    width = 2.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.tertiary
-                        )
-                    ),
-                    shape = CircleShape
-                )
-                .padding(3.dp)
-                .clip(CircleShape)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)
         ) {
             Image(
                 painter = painterResource(id = imgRes),
                 contentDescription = categoryName,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = shortLabel,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-@Composable
-private fun CompactActionPill(
-    title: String,
-    icon: ImageVector,
-    accent: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        tonalElevation = 1.dp,
-        modifier = modifier.heightIn(min = 50.dp)
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
-        ) {
-            Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = accent,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(6.dp))
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+            )
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
+                text = shortLabel,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 1
             )
         }
     }
 }
 
 @Composable
-private fun SignatureDishSpotlightCard(
-    dish: MenuItemEntity,
-    onClick: () -> Unit,
-    onAddClick: () -> Unit
-) {
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(126.dp)
-                    .clip(RoundedCornerShape(18.dp))
-            ) {
-                DishImage(
-                    imagePath = dish.imageUri,
-                    category = dish.category,
-                    contentDescription = dish.name,
-                    dishName = dish.name,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(6.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = Color(0xFF17110A),
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text(
-                            text = "مختار",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF17110A),
-                            fontSize = 10.sp
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "طبق اليوم المميز",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = dish.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = dish.description.ifBlank { "محضّر طازجاً على الطريقة اليمنية الأصيلة" },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = FormatAndJson.formatPriceYr(dish.price),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Button(
-                        onClick = onAddClick,
-                        shape = RoundedCornerShape(16.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("أضف", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OfferEditorialCard(
+private fun CleanOfferCard(
     title: String,
     text: String,
-    isTimeOffer: Boolean,
-    badgeLabel: String = "",
-    isActive: Boolean = true,
-    onClick: () -> Unit = {}
+    badgeLabel: String,
+    isActive: Boolean,
+    onClick: () -> Unit
 ) {
-    val thumbRes = remember(title, isTimeOffer) {
+    val thumbRes = remember(title) {
         when {
             title.contains("فطور") -> R.drawable.img_dish_foul_yemeni
             title.contains("وليمة") -> R.drawable.img_dish_lamb_feast
@@ -972,29 +747,28 @@ private fun OfferEditorialCard(
             title.contains("مشويات") || title.contains("سهرة") -> R.drawable.img_dish_shawaya_rotisserie
             title.contains("حلى") || title.contains("عصرية") || title.contains("قهوة") -> R.drawable.img_dish_maasoub_areekah
             title.contains("سريع") || title.contains("الليل") -> R.drawable.img_yemeni_broast
-            title.contains("توصيل") || title.contains("متابعة") -> R.drawable.img_dish_arayes_juice
-            isTimeOffer -> R.drawable.img_dish_fahsah_clay
             else -> R.drawable.img_yemeni_hero_feast
         }
     }
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         border = BorderStroke(
-            width = 1.dp,
-            color = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-            else MaterialTheme.colorScheme.outlineVariant
+            width = 0.75.dp,
+            color = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+            else MaterialTheme.colorScheme.outline
         ),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        modifier = Modifier.width(292.dp)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier
+            .width(276.dp)
+            .height(86.dp)
     ) {
         Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .padding(10.dp)
         ) {
             Image(
                 painter = painterResource(id = thumbRes),
@@ -1002,10 +776,13 @@ private fun OfferEditorialCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(64.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(12.dp))
             )
             Spacer(modifier = Modifier.width(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.weight(1f)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.weight(1f)
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1013,29 +790,26 @@ private fun OfferEditorialCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (badgeLabel.isNotBlank()) {
-                        Surface(
-                            color = if (isTimeOffer && isActive) MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
-                            else if (isActive) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(
-                                text = badgeLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isTimeOffer && isActive) MaterialTheme.colorScheme.secondary
-                                else if (isActive) MaterialTheme.colorScheme.onPrimary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                            )
-                        }
+                    Surface(
+                        color = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = badgeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            color = if (isActive) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
                     }
                 }
                 Text(
@@ -1043,7 +817,8 @@ private fun OfferEditorialCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 16.sp
                 )
             }
         }
