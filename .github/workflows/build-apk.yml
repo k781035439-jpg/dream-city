@@ -58,6 +58,8 @@ jobs:
           fi
           SHA1=$(keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep "SHA1:" | awk '{print $2}')
           SHA256=$(keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep "SHA256:" | awk '{print $2}')
+          DEBUG_SHA1_LOWER=$(printf '%s' "$SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          echo "DEBUG_SHA1_LOWER=$DEBUG_SHA1_LOWER" >> "$GITHUB_ENV"
           echo "=== FIREBASE SIGNING FINGERPRINTS ==="
           echo "SHA-1:   $SHA1"
           echo "SHA-256: $SHA256"
@@ -166,6 +168,71 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             exit "$STATUS"
           fi
+
+          echo "=== Verifying per-module Firebase google_app_id & SHA-1 ==="
+          python3 - <<'PYEOF'
+          import json, os, re, sys
+
+          sha1_lower = os.environ.get("DEBUG_SHA1_LOWER", "").strip().lower()
+          with open("app/google-services.json", "r", encoding="utf-8") as f:
+              gs = json.load(f)
+
+          modules = [
+              ("customer", "com.aistudio.dreamcity.customer"),
+              ("staff", "com.aistudio.dreamcity.staff"),
+              ("admin", "com.aistudio.dreamcity.admin"),
+          ]
+
+          summary_lines = [
+              "",
+              "## التحقق من ربط Firebase لكل تطبيق",
+              "",
+              "| التطبيق | الحزمة | `google_app_id` المولّد | المطابقة | بصمة SHA-1 مسجلة |",
+              "| --- | --- | --- | --- | --- |",
+          ]
+
+          clients_by_pkg = {}
+          for c in gs.get("client", []):
+              pkg = c.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              if pkg:
+                  clients_by_pkg[pkg] = c
+
+          failed = False
+          for mod, pkg in modules:
+              client = clients_by_pkg.get(pkg)
+              expected_app_id = client.get("client_info", {}).get("mobilesdk_app_id", "") if client else ""
+              hashes = set()
+              if client:
+                  for oc in client.get("oauth_client", []):
+                      h = oc.get("android_info", {}).get("certificate_hash", "")
+                      if h:
+                          hashes.add(h.strip().lower())
+              res_xml = f"{mod}/build/generated/res/resValues/debug/values/gradleResValues.xml"
+              actual_app_id = ""
+              if os.path.exists(res_xml):
+                  txt = open(res_xml, "r", encoding="utf-8").read()
+                  m = re.search(r'name="google_app_id"[^>]*>([^<]+)<', txt)
+                  if m:
+                      actual_app_id = m.group(1).strip()
+
+              id_ok = bool(expected_app_id) and (actual_app_id == expected_app_id)
+              sha_ok = bool(sha1_lower) and (sha1_lower in hashes)
+              if not id_ok:
+                  failed = True
+                  print(f"ERROR [{mod}] pkg={pkg}: actual={actual_app_id!r} != expected={expected_app_id!r}")
+              else:
+                  print(f"OK [{mod}] pkg={pkg}: google_app_id={actual_app_id} sha1_registered={sha_ok}")
+
+              id_badge = "✅ مطابق" if id_ok else f"❌ غير مطابق ({expected_app_id or 'مفقود'})"
+              sha_badge = "✅ نعم" if sha_ok else "⚠️ غير مسجلة"
+              summary_lines.append(f"| `{mod}` | `{pkg}` | `{actual_app_id or 'مفقود'}` | {id_badge} | {sha_badge} |")
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as sf:
+              sf.write("\n".join(summary_lines) + "\n")
+
+          if failed:
+              sys.exit(1)
+          PYEOF
 
           mkdir -p out-apks/customer out-apks/staff out-apks/admin
           cp customer/build/outputs/apk/debug/customer-debug.apk out-apks/customer/DreamCity-Customer.apk

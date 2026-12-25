@@ -544,7 +544,7 @@ fun SplashScreenOverlay(
         if (visible) {
             scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
             alpha.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
-            delay(if (isStaffMode) 1500 else 4200)
+            delay(if (isStaffMode) 1500 else 2000)
             onDismiss()
         }
     }

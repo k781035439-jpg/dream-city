@@ -12,8 +12,8 @@ android {
         applicationId = "com.aistudio.dreamcity.customer"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {
@@ -63,21 +63,43 @@ android {
     }
 }
 
-// Read all canonical Firebase config values from app/google-services.json
-// so FirebaseInitProvider initializes FirebaseApp cleanly in this standalone APK
-// without hardcoding any credentials in source code.
+// Parse app/google-services.json structurally and select the EXACT client block
+// matching this module's applicationId so Firebase Auth & Google Sign-In work reliably.
 run {
+    val targetPkg = android.defaultConfig.applicationId.orEmpty()
     val gsFile = file("${rootDir}/app/google-services.json")
-    val text = if (gsFile.exists()) gsFile.readText() else ""
-    fun extract(pattern: String): String =
-        Regex(pattern).find(text)?.groupValues?.get(1).orEmpty()
+    val parsed = if (gsFile.exists()) {
+        groovy.json.JsonSlurper().parse(gsFile) as? Map<*, *>
+    } else null
 
-    val webClientId = extract(""""client_id"\s*:\s*"([^"]+)"\s*,\s*"client_type"\s*:\s*3""")
-    val projectNumber = extract(""""project_number"\s*:\s*"([^"]+)"""")
-    val projectId = extract(""""project_id"\s*:\s*"([^"]+)"""")
-    val storageBucket = extract(""""storage_bucket"\s*:\s*"([^"]+)"""")
-    val apiKey = extract(""""current_key"\s*:\s*"([^"]+)"""")
-    val mobileSdkAppId = extract(""""mobilesdk_app_id"\s*:\s*"([^"]+)"""")
+    val projectInfo = parsed?.get("project_info") as? Map<*, *>
+    val projectNumber = projectInfo?.get("project_number")?.toString().orEmpty()
+    val projectId = projectInfo?.get("project_id")?.toString().orEmpty()
+    val storageBucket = projectInfo?.get("storage_bucket")?.toString().orEmpty()
+
+    @Suppress("UNCHECKED_CAST")
+    val clients = (parsed?.get("client") as? List<Map<*, *>>).orEmpty()
+    val matchedClient = clients.firstOrNull { client ->
+        val info = client["client_info"] as? Map<*, *>
+        val androidInfo = info?.get("android_client_info") as? Map<*, *>
+        androidInfo?.get("package_name")?.toString() == targetPkg
+    } ?: clients.firstOrNull()
+
+    val clientInfo = matchedClient?.get("client_info") as? Map<*, *>
+    val mobileSdkAppId = clientInfo?.get("mobilesdk_app_id")?.toString().orEmpty()
+
+    @Suppress("UNCHECKED_CAST")
+    val apiKeys = (matchedClient?.get("api_key") as? List<Map<*, *>>).orEmpty()
+    val apiKey = apiKeys.firstOrNull()?.get("current_key")?.toString().orEmpty()
+
+    @Suppress("UNCHECKED_CAST")
+    val oauthClients = (matchedClient?.get("oauth_client") as? List<Map<*, *>>).orEmpty()
+    val webClientId = oauthClients.firstOrNull { (it["client_type"] as? Number)?.toInt() == 3 }
+        ?.get("client_id")?.toString().orEmpty()
+
+    if (mobileSdkAppId.isEmpty() || webClientId.isEmpty()) {
+        logger.warn("[$targetPkg] Missing Firebase config in app/google-services.json (appId=${mobileSdkAppId.isNotEmpty()}, webClientId=${webClientId.isNotEmpty()})")
+    }
 
     android.defaultConfig.resValue("string", "default_web_client_id", webClientId)
     if (mobileSdkAppId.isNotEmpty()) {

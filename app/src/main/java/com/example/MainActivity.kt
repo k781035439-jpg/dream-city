@@ -5,16 +5,30 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,9 +38,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -79,9 +97,18 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
     var currentUser by remember(firebaseReady) {
         mutableStateOf(if (firebaseReady) Firebase.auth.currentUser else null)
     }
+    var guestBrowseMode by remember { mutableStateOf(false) }
+    var guestSignInNotice by remember { mutableStateOf<String?>(null) }
+
     DisposableEffect(firebaseReady) {
         if (!firebaseReady) return@DisposableEffect onDispose {}
-        val listener = FirebaseAuth.AuthStateListener { auth -> currentUser = auth.currentUser }
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
+            if (auth.currentUser != null) {
+                guestBrowseMode = false
+                guestSignInNotice = null
+            }
+        }
         Firebase.auth.addAuthStateListener(listener)
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
@@ -101,17 +128,47 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
     DreamCityTheme(themeMode = themeMode) {
         AtmosphereBackground {
             if (!firebaseReady) {
-                AppBlockedScreen(
-                    title = "إعداد الاتصال السحابي غير مكتمل",
-                    message = "تحتاج هذه النسخة إلى ملف إعدادات Firebase لإتمام الاتصال عبر الإنترنت.",
-                    isMaintenance = true
-                )
+                if (guestBrowseMode) {
+                    CustomerOfflineMenuContent(
+                        vm = vm,
+                        onRequestSignIn = { msg ->
+                            guestSignInNotice = msg
+                            guestBrowseMode = false
+                        }
+                    )
+                } else {
+                    AppBlockedScreen(
+                        title = "إعداد الاتصال السحابي غير مكتمل",
+                        message = "تحتاج هذه النسخة إلى ملف إعدادات Firebase لإتمام الاتصال عبر الإنترنت.",
+                        isMaintenance = true
+                    )
+                }
             } else if (currentUser == null) {
-                CloudAuthScreen(
-                    appTitle = "مطاعم دريم سيتي",
-                    subtitle = "سجّل الدخول بحساب Google لحفظ طلباتك ومتابعتها عبر الإنترنت لحظياً.",
-                    onAuthSuccess = { currentUser = Firebase.auth.currentUser }
-                )
+                if (guestBrowseMode) {
+                    CustomerOfflineMenuContent(
+                        vm = vm,
+                        onRequestSignIn = { msg ->
+                            guestSignInNotice = msg
+                            guestBrowseMode = false
+                        }
+                    )
+                } else {
+                    CloudAuthScreen(
+                        appTitle = "مطاعم دريم سيتي",
+                        subtitle = "سجّل الدخول بحساب Google لحفظ طلباتك ومتابعتها عبر الإنترنت لحظياً.",
+                        onAuthSuccess = {
+                            guestBrowseMode = false
+                            guestSignInNotice = null
+                            currentUser = Firebase.auth.currentUser
+                        },
+                        secondaryActionLabel = "تصفح المنيو فقط (بدون حساب)",
+                        onSecondaryAction = {
+                            guestSignInNotice = null
+                            guestBrowseMode = true
+                        },
+                        initialNotice = guestSignInNotice
+                    )
+                }
             } else {
                 val uid = currentUser!!.uid
                 key(uid) {
@@ -436,6 +493,221 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
                 }
             },
             onDismiss = { showTableChat = false }
+        )
+    }
+}
+
+/**
+ * Local Room-only menu browsing mode for signed-out guests.
+ * Intentionally does NOT instantiate CloudSyncRepository or perform any Firestore reads/writes.
+ */
+@Composable
+private fun CustomerOfflineMenuContent(
+    vm: DreamCityViewModel,
+    onRequestSignIn: (String?) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val currentTab by vm.currentTab.collectAsStateWithLifecycle()
+    val destination by vm.currentDestination.collectAsStateWithLifecycle()
+
+    val menuItems by vm.menuItems.collectAsStateWithLifecycle()
+    val categoriesWithCount by vm.categoriesWithCount.collectAsStateWithLifecycle()
+    val popularItems by vm.popularItems.collectAsStateWithLifecycle()
+    val offers by vm.offers.collectAsStateWithLifecycle()
+    val timeOffers by vm.timeOffers.collectAsStateWithLifecycle()
+    val activeTimeOffers by vm.activeTimeOffers.collectAsStateWithLifecycle()
+    val searchQuery by vm.searchQuery.collectAsStateWithLifecycle()
+    val selectedTag by vm.selectedTag.collectAsStateWithLifecycle()
+    val filteredSearchItems by vm.filteredSearchItems.collectAsStateWithLifecycle()
+    val selectedDish by vm.selectedDish.collectAsStateWithLifecycle()
+
+    val cartLines by vm.cartLines.collectAsStateWithLifecycle()
+    val cartCount by vm.cartCount.collectAsStateWithLifecycle()
+    val cartSubtotal by vm.cartSubtotal.collectAsStateWithLifecycle()
+    val orders by vm.orders.collectAsStateWithLifecycle()
+    val drivers by vm.drivers.collectAsStateWithLifecycle()
+    val smartResult by vm.smartResult.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        vm.toastMessage.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    BackHandler(enabled = destination !is AppDestination.Main) {
+        vm.popBack()
+    }
+    BackHandler(enabled = destination is AppDestination.Main) {
+        onRequestSignIn(null)
+    }
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (destination is AppDestination.Main) {
+                DreamCityBottomBar(
+                    currentTab = currentTab,
+                    cartCount = cartCount,
+                    onSelectTab = vm::selectTab
+                )
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                tonalElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WifiOff,
+                            contentDescription = "تصفح محلي بدون تسجيل دخول",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "وضع تصفح المنيو فقط",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    TextButton(
+                        onClick = { onRequestSignIn(null) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("offline_banner_sign_in_button")
+                    ) {
+                        Text(
+                            text = "تسجيل الدخول",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                when (val dest = destination) {
+                    is AppDestination.Main -> {
+                        when (currentTab) {
+                            CustomerTab.HOME -> HomeScreen(
+                                settings = settings,
+                                themeMode = themeMode,
+                                offers = offers,
+                                timeOffers = timeOffers,
+                                activeTimeOffers = activeTimeOffers,
+                                popularItems = popularItems,
+                                categoriesWithCount = categoriesWithCount,
+                                searchQuery = searchQuery,
+                                selectedTag = selectedTag,
+                                filteredItems = filteredSearchItems,
+                                onSearchChange = vm::updateSearchQuery,
+                                onTagSelect = vm::selectTag,
+                                onCycleTheme = vm::cycleTheme,
+                                onOpenTableChat = {
+                                    onRequestSignIn("سجّل الدخول بحساب Google لإرسال رسالة مباشرة إلى المطعم.")
+                                },
+                                onOpenSmartPicker = { vm.selectTab(CustomerTab.SMART_PICKER) },
+                                onOpenCategory = { cat -> vm.navigateTo(AppDestination.CategoryDetail(cat)) },
+                                onDishClick = { vm.showDishDetail(it) },
+                                onAddToCart = vm::addToCart
+                            )
+
+                            CustomerTab.CATEGORIES -> CategoriesScreen(
+                                categoriesWithCount = categoriesWithCount,
+                                totalItemsCount = menuItems.size,
+                                onOpenCategory = { cat -> vm.navigateTo(AppDestination.CategoryDetail(cat)) }
+                            )
+
+                            CustomerTab.SMART_PICKER -> SmartPickerScreen(
+                                result = smartResult,
+                                onMoodClick = vm::runMoodSuggestion,
+                                onBuildMeal = vm::runSmartMeal,
+                                onAddComboToCart = vm::addComboToCart
+                            )
+
+                            CustomerTab.CART -> CartScreen(
+                                cartLines = cartLines,
+                                subtotal = cartSubtotal,
+                                settings = settings,
+                                drivers = drivers,
+                                onUpdateQty = vm::updateCartQty,
+                                onReadLocation = { vm.readLastKnownLocation(context) },
+                                onBrowseMenu = { vm.selectTab(CustomerTab.HOME) },
+                                onSubmitOrder = { _, _, _, _, _, _, _, _, _, _, onErr ->
+                                    onErr("لإرسال الطلب المباشر للمطعم، سجّل الدخول بحساب Google أولاً.")
+                                    onRequestSignIn("سجّل الدخول بحساب Google لإرسال طلبك ومتابعته مباشرة مع المطعم.")
+                                },
+                                onOrderPlaced = {}
+                            )
+
+                            CustomerTab.ORDERS -> OrdersListScreen(
+                                orders = orders,
+                                onOpenOrder = {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("سجّل الدخول بحساب Google لمتابعة حالة الطلبات والتواصل مع المطعم.")
+                                    }
+                                },
+                                onBrowseMenu = { vm.selectTab(CustomerTab.HOME) }
+                            )
+                        }
+                    }
+
+                    is AppDestination.CategoryDetail -> {
+                        val catItems = remember(menuItems, dest.categoryName) {
+                            menuItems.filter { it.category == dest.categoryName }
+                        }
+                        CategoryDetailScreen(
+                            categoryName = dest.categoryName,
+                            items = catItems,
+                            onBack = vm::popBack,
+                            onDishClick = { vm.showDishDetail(it) },
+                            onAddToCart = vm::addToCart
+                        )
+                    }
+
+                    is AppDestination.OrderTracking -> vm.popBack()
+                    is AppDestination.Staff -> vm.popBack()
+                }
+            }
+        }
+    }
+
+    selectedDish?.let { dish ->
+        val paired = remember(dish, menuItems) { vm.suggestDrinkFor(dish) }
+        DishDetailDialog(
+            item = dish,
+            suggestedDrink = paired,
+            onDismiss = { vm.showDishDetail(null) },
+            onAddDish = vm::addToCart
         )
     }
 }
