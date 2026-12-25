@@ -15,7 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,6 +27,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -110,10 +116,17 @@ fun CategoryDetailScreen(
 
     val visual = remember(categoryName) { DreamCityCatalog.visualFor(categoryName) }
     var localSearch by remember { mutableStateOf("") }
-    val filtered = remember(items, localSearch) {
+    var sortMode by remember { mutableStateOf("الكل") }
+    val filtered = remember(items, localSearch, sortMode) {
         val q = localSearch.trim()
-        if (q.isEmpty()) items
+        val base = if (q.isEmpty()) items
         else items.filter { it.name.contains(q, ignoreCase = true) || it.description.contains(q, ignoreCase = true) }
+        when (sortMode) {
+            "مميز" -> base.filter { it.isPopular || it.tags.contains("مميز") || it.tags.contains("يمني أصيل") }
+            "الأقل سعراً" -> base.sortedBy { it.price }
+            "الأعلى سعراً" -> base.sortedByDescending { it.price }
+            else -> base
+        }
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -131,6 +144,11 @@ fun CategoryDetailScreen(
                         .fillMaxWidth()
                         .height(178.dp)
                         .clip(RoundedCornerShape(26.dp))
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(26.dp)
+                        )
                         .background(Brush.linearGradient(listOf(visual.startColor, visual.endColor)))
                 ) {
                     androidx.compose.foundation.Image(
@@ -212,28 +230,55 @@ fun CategoryDetailScreen(
             }
 
             item {
-                OutlinedTextField(
-                    value = localSearch,
-                    onValueChange = { localSearch = it },
-                    placeholder = { Text("ابحث داخل قسم $categoryName…") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (localSearch.isNotEmpty()) {
-                            IconButton(onClick = { localSearch = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "مسح")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = localSearch,
+                        onValueChange = { localSearch = it },
+                        placeholder = { Text("ابحث داخل قسم $categoryName…") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        trailingIcon = {
+                            if (localSearch.isNotEmpty()) {
+                                IconButton(onClick = { localSearch = "" }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "مسح")
+                                }
                             }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(24.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    val sortOptions = listOf("الكل", "مميز", "الأقل سعراً", "الأعلى سعراً")
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(sortOptions) { option ->
+                            val selected = sortMode == option
+                            FilterChip(
+                                selected = selected,
+                                onClick = { sortMode = option },
+                                label = { Text(option, style = MaterialTheme.typography.labelLarge) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                ),
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("category_sort_$option")
+                            )
                         }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    }
+                }
             }
 
             if (filtered.isEmpty()) {

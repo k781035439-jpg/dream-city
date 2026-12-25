@@ -218,22 +218,41 @@
       display: flex;
       flex-direction: column;
     }
-    .dish img {
-      width: 100%;
-      height: 156px;
-      object-fit: cover;
+    .dish-media {
+      position: relative;
+      height: 162px;
+      overflow: hidden;
       background: var(--surface-2);
     }
+    .dish-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform .3s ease;
+    }
+    .dish:hover .dish-media img { transform: scale(1.04); }
+    .dish-cat-pill {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(19, 16, 13, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #faf6f0;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      backdrop-filter: blur(6px);
+    }
     .dish-body {
-      padding: 12px 14px 14px;
+      padding: 11px 14px 13px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 4px;
       flex: 1;
     }
-    .dish-cat { font-size: 0.74rem; color: var(--emerald); font-weight: 700; }
-    .dish-name { font-size: 1rem; font-weight: 700; color: var(--text); }
-    .dish-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.4; }
+    .dish-name { font-size: 0.98rem; font-weight: 800; color: var(--text); }
+    .dish-desc { font-size: 0.77rem; color: var(--muted); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
     .dish-footer {
       margin-top: auto;
       display: flex;
@@ -384,25 +403,25 @@
   <script>
     const CATEGORY_IMAGES = {
       "أكلات يمنية أصيلة": "images/img_yemeni_hero_feast.jpg",
-      "لحوم ودجاج ومشويات": "images/img_yemeni_mandi.jpg",
-      "أرز": "images/img_food_grills.jpg",
-      "أطباق عربية وشوربات": "images/img_yemeni_saltah.jpg",
-      "شاورما وبروست": "images/img_food_shawarma_burger.jpg",
-      "بيتزا وبرجر وسندوتشات": "images/img_food_shawarma_burger.jpg",
-      "مقبلات": "images/img_food_shawarma_burger.jpg",
+      "لحوم ودجاج ومشويات": "images/img_yemeni_grills.jpg",
+      "أرز": "images/img_yemeni_biryani.jpg",
+      "أطباق عربية وشوربات": "images/img_yemeni_stew.jpg",
+      "شاورما وبروست": "images/img_yemeni_broast.jpg",
+      "بيتزا وبرجر وسندوتشات": "images/img_yemeni_pizza_burger.jpg",
+      "مقبلات": "images/img_dish_hummus_mutabbal.jpg",
       "سلطات": "images/img_dish_salad.jpg",
-      "بحريات": "images/img_food_seafood.jpg",
-      "مشروبات": "images/img_food_drinks.jpg",
-      "حلويات ومثلجات": "images/img_food_desserts.jpg",
-      "فطور وفول": "images/img_yemeni_fattah.jpg",
-      "فتة ومخبوزات": "images/img_yemeni_fattah.jpg",
+      "بحريات": "images/img_yemeni_seafood.jpg",
+      "مشروبات": "images/img_dish_arayes_juice.jpg",
+      "حلويات ومثلجات": "images/img_yemeni_kunafa.jpg",
+      "فطور وفول": "images/img_dish_foul_yemeni.jpg",
+      "فتة ومخبوزات": "images/img_dish_maasoub_areekah.jpg",
     };
     const HERO_CATS = [
       { label: "أكلات يمنية أصيلة", cat: "أكلات يمنية أصيلة", img: "images/img_yemeni_hero_feast.jpg" },
-      { label: "المشويات والمندي", cat: "لحوم ودجاج ومشويات", img: "images/img_yemeni_mandi.jpg" },
-      { label: "الشاورما والبرجر", cat: "شاورما وبروست", img: "images/img_food_shawarma_burger.jpg" },
-      { label: "البحريات", cat: "بحريات", img: "images/img_food_seafood.jpg" },
-      { label: "الحلويات والفتة", cat: "فتة ومخبوزات", img: "images/img_yemeni_fattah.jpg" },
+      { label: "المشويات والمندي", cat: "لحوم ودجاج ومشويات", img: "images/img_dish_madhbi_stone.jpg" },
+      { label: "الشاورما والبرجر", cat: "شاورما وبروست", img: "images/img_dish_shawarma.jpg" },
+      { label: "البحريات والصيادية", cat: "بحريات", img: "images/img_dish_fish_sayadiah.jpg" },
+      { label: "العصائر والعرائسي", cat: "مشروبات", img: "images/img_dish_arayes_juice.jpg" },
     ];
     const OFFERS = [
       { title: "وليمة العائلة اليمنية", badge: "عرض مميز", desc: "مندي لحم + دجاج شواية + ملوح + سحاوق + عصير عائلي تكفي 5 أشخاص", cat: "أكلات يمنية أصيلة" },
@@ -420,8 +439,82 @@
     const params = new URLSearchParams(window.location.search);
     const whatsappNumber = (params.get("wa") || "").replace(/[^\d+]/g, "");
 
-    function imgFor(cat) {
-      return CATEGORY_IMAGES[cat] || "images/img_yemeni_hero_feast.jpg";
+    function imgFor(name, cat) {
+      const n = (name || "").toLowerCase();
+      const c = cat || "";
+      if (n.includes("شاي عدني") || n.includes("قهوة قشر")) return "images/img_dish_adeni_tea.jpg";
+      if (n.includes("شاي") || n.includes("قهوة") || n.includes("بُن") || n.includes("نسكافي")) return "images/img_dish_tea_coffee.jpg";
+      if (n.includes("كوكاكولا") || n.includes("بيبسي") || n.includes("ماء")) return "images/img_dish_cola_water.jpg";
+      if (n.includes("أيسكريم") || n.includes("ايسكريم") || n.includes("صاج ")) return "images/img_dish_icecream.jpg";
+      if ((n.includes("عرائسي") && (n.includes("عصير") || c.includes("مشروب"))) || n.includes("فخفخينة") || n.includes("كوكتيل دريم") || n.includes("طبقات دريم")) return "images/img_dish_arayes_juice.jpg";
+      if ((n.includes("فواكة") || n.includes("فواكه")) && !n.includes("عصير")) return "images/img_dish_fruit_salad.jpg";
+      if (n.includes("مانجو") || n.includes("عمباء") || n.includes("أناناس") || n.includes("شمام")) return "images/img_dish_mango_juice.jpg";
+      if (n.includes("عصير") || n.includes("ليمون") || n.includes("برتقال") || (n.includes("فراولة") && c.includes("مشروب")) || n.includes("أفوكادو") || n.includes("جوافة") || n.includes("رمان") || n.includes("كيوي") || n.includes("تفاح") || n.includes("عنب") || n.includes("زنجبيل")) return "images/img_dish_fresh_juices.jpg";
+      if (n.includes("كنافة") || n.includes("عش البلبل")) return "images/img_yemeni_kunafa.jpg";
+      if (n.includes("بسبوسة") || n.includes("بلح الشام") || n.includes("طرمبه") || n.includes("زنود الست")) return "images/img_dish_basbousa.jpg";
+      if (n.includes("بقلاوة") || n.includes("معمول") || n.includes("سابله") || n.includes("بيتفور") || n.includes("غريبات") || n.includes("موالح")) return "images/img_dish_baklava.jpg";
+      if (n.includes("ترته") || n.includes("تورتة") || n.includes("جاتو") || n.includes("كيك") || n.includes("تشيز") || n.includes("موس") || n.includes("سويس") || n.includes("براونيز") || n.includes("تريجليه") || n.includes("بلاك فورست") || n.includes("وايت فورست")) return "images/img_dish_cake.jpg";
+      if (n.includes("بيتزا")) return "images/img_dish_pizza.jpg";
+      if (n.includes("برجر") || n.includes("زنجر") || n.includes("فاهيتا")) return "images/img_dish_burger.jpg";
+      if (n.includes("شاورما")) return "images/img_dish_shawarma.jpg";
+      if (n.includes("بروست") || n.includes("شيبس")) return "images/img_yemeni_broast.jpg";
+      if (n.includes("جمبري")) return "images/img_dish_shrimp.jpg";
+      if (n.includes("صيادية")) return "images/img_dish_fish_sayadiah.jpg";
+      if (n.includes("سمك") || n.includes("لخم") || n.includes("لُخم") || n.includes("لٌخم") || n.includes("بنجيز") || n.includes("ديرك") || n.includes("اسكالوب") || n.includes("بحري")) return "images/img_yemeni_seafood.jpg";
+      if (n.includes("ورق عنب")) return "images/img_dish_grape_leaves.jpg";
+      if (n.includes("شفوت") || n.includes("سحاوق")) return "images/img_dish_shafout.jpg";
+      if (n.includes("سلطة") || n.includes("سلط") || n.includes("فتوش") || n.includes("تبولة")) return "images/img_dish_salad.jpg";
+      if (n.includes("حمص") || n.includes("حُمص") || n.includes("متبل") || n.includes("بابا غنوج")) return "images/img_dish_hummus_mutabbal.jpg";
+      if (n.includes("مخلل") || n.includes("زيتون") || n.includes("زبادي") || n.includes("ثوم") || n.includes("صوص") || n.includes("جبن أبو ولد")) return "images/img_yemeni_appetizers.jpg";
+      if (n.includes("ملوح") || n.includes("رغيف") || n.includes("دبل كرس") || n.includes("كبان")) return "images/img_dish_malawah.jpg";
+      if (n.includes("بنت الصحن")) return "images/img_dish_bint_alsahn.jpg";
+      if (n.includes("مطبق")) return "images/img_dish_mutabbaq.jpg";
+      if (n.includes("معصوب") || n.includes("عريكة") || n.includes("عريكه")) return "images/img_dish_maasoub_areekah.jpg";
+      if (n.includes("فتة") || n.includes("فته") || n.includes("شعوبية") || n.includes("مرسة") || n.includes("مقشوش") || n.includes("رطب بالملوح") || n.includes("فطير يمني")) return "images/img_yemeni_fattah.jpg";
+      if (n.includes("بيض") || (n.includes("تونة") && !n.includes("بيتزا") && !n.includes("سلط"))) return "images/img_dish_eggs.jpg";
+      if (n.includes("فول")) return "images/img_dish_foul_yemeni.jpg";
+      if (n.includes("فاصوليا") || n.includes("بازيليا")) return "images/img_yemeni_breakfast.jpg";
+      if (n.includes("كبده") || n.includes("كبدة")) return "images/img_dish_liver.jpg";
+      if (n.includes("شربة") || n.includes("شوربة")) return "images/img_dish_soup.jpg";
+      if (n.includes("معكرونة") || n.includes("باشاميل") || n.includes("شعيرية")) return "images/img_dish_pasta.jpg";
+      if (n.includes("مارينا") || n.includes("عرائسي")) return "images/img_dish_araisi_marina.jpg";
+      if ((n.includes("عقدة") || n.includes("عقده")) && n.includes("دجاج")) return "images/img_dish_oqdah_chicken.jpg";
+      if (n.includes("عقدة") || n.includes("عقده") || n.includes("دقة") || n.includes("دقه") || n.includes("نفر ماكس")) return "images/img_dish_oqdah_meat.jpg";
+      if (n.includes("فحسة") || n.includes("فحسه")) return "images/img_dish_fahsah_clay.jpg";
+      if (n.includes("سلتة") || n.includes("سلته") || n.includes("طفاية") || n.includes("قلابة")) return "images/img_yemeni_saltah.jpg";
+      if (n.includes("برمة") || n.includes("برمه") || n.includes("ملوخية") || n.includes("بامية") || n.includes("محشي") || n.includes("مسقع") || n.includes("مشكل فرم") || n.includes("مشكل عادي") || n.includes("هوري") || n.includes("مجموع") || n.includes("عصيد") || n.includes("هريس")) return "images/img_yemeni_stew.jpg";
+      if (n.includes("زربيان")) return "images/img_dish_zurbian_adeni.jpg";
+      if (n.includes("ذبيحة") || n.includes("رأس غنم")) return "images/img_dish_lamb_feast.jpg";
+      if (n.includes("حنيذ")) return "images/img_dish_haneeth_lamb.jpg";
+      if (n.includes("مدفون")) return "images/img_dish_madfoon_meat.jpg";
+      if (n.includes("مضغوط") && n.includes("لحم")) return "images/img_dish_zurbian_adeni.jpg";
+      if (n.includes("مضغوط")) return "images/img_dish_madghout_chicken.jpg";
+      if (n.includes("مندي")) return "images/img_yemeni_mandi.jpg";
+      if (n.includes("برياني") || n.includes("بشاور") || n.includes("سليق")) return "images/img_yemeni_biryani.jpg";
+      if (n.includes("مضبي") || n.includes("مظبي")) return "images/img_dish_madhbi_stone.jpg";
+      if (n.includes("شيش") || n.includes("كباب دجاج")) return "images/img_dish_shish_tawook.jpg";
+      if (n.includes("كباب")) return "images/img_dish_kebab_skewers.jpg";
+      if (n.includes("أوصال") || n.includes("مزموم") || n.includes("لحم صغار")) return "images/img_dish_awsal_meat.jpg";
+      if (n.includes("شواية") || n.includes("مسلوق") || n.includes("مسحب")) return "images/img_dish_shawaya_rotisserie.jpg";
+      if (n.includes("فحم") || n.includes("فروج") || n.includes("دفة")) return "images/img_dish_charcoal_chicken.jpg";
+      if (n.includes("مشاوي") || n.includes("مبشور")) return "images/img_yemeni_grills.jpg";
+      return CATEGORY_IMAGES[c] || "images/img_yemeni_hero_feast.jpg";
+    }
+    function descFor(item) {
+      if (item.desc) return item.desc;
+      const n = (item.name || "").toLowerCase();
+      if (n.includes("مندي")) return "أرز بسمتي مبهر على نار هادئة مع الدقوس";
+      if (n.includes("حنيذ")) return "متبل بالمرخ والتوابل اليمنية الأصيلة";
+      if (n.includes("مدفون")) return "مطبوخ بالتوابل والزعفران مع أرز فاخر";
+      if (n.includes("مضغوط")) return "أرز مضغوط بالبهارات اليمنية والدقوس الحار";
+      if (n.includes("زربيان")) return "نكهة عدنية أصيلة بالزعفران والبطاطس";
+      if (n.includes("عقدة")) return "في المغش الحجري مع الخضار والملوح الساخن";
+      if (n.includes("كباب")) return "أسياخ طازجة مشوية على الفحم مع الثوم";
+      if (n.includes("شيش")) return "دجاج متبل بالزبادي والبابريكا على الفحم";
+      if (n.includes("أوصال")) return "مكعبات لحم بلدي متبلة ومشوية على الجمر";
+      if (n.includes("مارينا") || n.includes("عرائسي")) return "لحم متبل محشو بخبز محمص على الفحم";
+      if (n.includes("فحم") || n.includes("فروج") || n.includes("شواية")) return "دجاج ذهبي مقرمش بتتبيلة الفحم الخاصة";
+      return "محضّر طازجاً يومياً بأجود المكونات";
     }
     function formatYr(v) {
       return `${Number(v || 0).toLocaleString("en-US")} YR`;
@@ -472,11 +565,13 @@
       document.getElementById("emptyState").style.display = items.length ? "none" : "block";
       grid.innerHTML = items.map(item => `
         <article class="dish">
-          <img src="${imgFor(item.cat)}" alt="${item.name}" loading="lazy" />
+          <div class="dish-media">
+            <img src="${imgFor(item.name, item.cat)}" alt="${item.name}" loading="lazy" />
+            <span class="dish-cat-pill">${item.cat || ""}</span>
+          </div>
           <div class="dish-body">
-            <div class="dish-cat">${item.cat || ""}</div>
             <div class="dish-name">${item.name}</div>
-            ${item.desc ? `<div class="dish-desc">${item.desc}</div>` : ""}
+            <div class="dish-desc">${descFor(item)}</div>
             <div class="dish-footer">
               <div class="price">${formatYr(item.price)}</div>
               <button class="add-btn" data-name="${item.name}">أضف للسلة</button>

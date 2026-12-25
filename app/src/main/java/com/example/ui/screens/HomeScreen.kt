@@ -964,14 +964,16 @@ private fun OfferEditorialCard(
 ) {
     val thumbRes = remember(title, isTimeOffer) {
         when {
-            title.contains("فطور") -> R.drawable.img_yemeni_breakfast
-            title.contains("غداء") || title.contains("مندي") || title.contains("وليمة") -> R.drawable.img_yemeni_hero_feast
-            title.contains("مشكل") || title.contains("زربيان") -> R.drawable.img_yemeni_biryani
-            title.contains("مظبي") || title.contains("مشويات") || title.contains("سهرة") -> R.drawable.img_yemeni_grills
-            title.contains("حلى") || title.contains("عصرية") || title.contains("قهوة") -> R.drawable.img_yemeni_fattah
+            title.contains("فطور") -> R.drawable.img_dish_foul_yemeni
+            title.contains("وليمة") -> R.drawable.img_dish_lamb_feast
+            title.contains("غداء") || title.contains("مندي") -> R.drawable.img_yemeni_mandi
+            title.contains("مشكل") || title.contains("زربيان") -> R.drawable.img_dish_zurbian_adeni
+            title.contains("مظبي") -> R.drawable.img_dish_madhbi_stone
+            title.contains("مشويات") || title.contains("سهرة") -> R.drawable.img_dish_shawaya_rotisserie
+            title.contains("حلى") || title.contains("عصرية") || title.contains("قهوة") -> R.drawable.img_dish_maasoub_areekah
             title.contains("سريع") || title.contains("الليل") -> R.drawable.img_yemeni_broast
-            title.contains("توصيل") || title.contains("متابعة") -> R.drawable.img_yemeni_mandi
-            isTimeOffer -> R.drawable.img_yemeni_saltah
+            title.contains("توصيل") || title.contains("متابعة") -> R.drawable.img_dish_arayes_juice
+            isTimeOffer -> R.drawable.img_dish_fahsah_clay
             else -> R.drawable.img_yemeni_hero_feast
         }
     }

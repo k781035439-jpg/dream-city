@@ -176,9 +176,9 @@ fun categoryFoodDrawableRes(category: String): Int = when {
     category.contains("مشروب") || category.contains("عصير") -> R.drawable.img_yemeni_drinks
     category.contains("حلوي") || category.contains("مثلج") -> R.drawable.img_yemeni_kunafa
     category.contains("فتة") || category.contains("مخبوز") -> R.drawable.img_yemeni_fattah
-    category.contains("فطور") || category.contains("فول") -> R.drawable.img_yemeni_breakfast
+    category.contains("فطور") || category.contains("فول") -> R.drawable.img_dish_foul_yemeni
     category.contains("سلط") -> R.drawable.img_dish_salad
-    category.contains("مقبلات") -> R.drawable.img_yemeni_appetizers
+    category.contains("مقبلات") -> R.drawable.img_dish_hummus_mutabbal
     category.contains("أرز") || category.contains("رز") -> R.drawable.img_yemeni_biryani
     category.contains("عربية") || category.contains("شورب") -> R.drawable.img_yemeni_stew
     category.contains("شاورما") || category.contains("بروست") -> R.drawable.img_yemeni_broast
@@ -190,6 +190,10 @@ fun categoryFoodDrawableRes(category: String): Int = when {
 fun dishFoodDrawableRes(dishName: String, category: String): Int {
     val n = dishName.lowercase()
     return when {
+        // Adeni tea & Yemeni qishr coffee — distinct from generic tea/coffee
+        n.contains("شاي عدني") || n.contains("قهوة قشر") ->
+            R.drawable.img_dish_adeni_tea
+
         // Hot drinks (tea & coffee) — distinct from juices & cola
         n.contains("شاي") || n.contains("قهوة") || n.contains("بُن") ||
             n.contains("نسكافي") -> R.drawable.img_dish_tea_coffee
@@ -205,18 +209,22 @@ fun dishFoodDrawableRes(dishName: String, category: String): Int {
         // Signature Yemeni Arayesi & Cocktail juices
         n.contains("عرائسي") && (n.contains("عصير") || category.contains("مشروب")) ||
             n.contains("فخفخينة") || n.contains("كوكتيل دريم") || n.contains("طبقات دريم") ->
-            R.drawable.img_yemeni_drinks
+            R.drawable.img_dish_arayes_juice
 
         // Fruit salad & fruit platter
         (n.contains("فواكة") || n.contains("فواكه")) && !n.contains("عصير") ->
             R.drawable.img_dish_fruit_salad
 
+        // Mango & golden tropical juices
+        n.contains("مانجو") || n.contains("عمباء") || n.contains("أناناس") || n.contains("شمام") ->
+            R.drawable.img_dish_mango_juice
+
         // Fresh juices
-        n.contains("عصير") || n.contains("مانجو") || n.contains("ليمون") ||
-            n.contains("برتقال") || n.contains("أناناس") || (n.contains("فراولة") && category.contains("مشروب")) ||
+        n.contains("عصير") || n.contains("ليمون") ||
+            n.contains("برتقال") || (n.contains("فراولة") && category.contains("مشروب")) ||
             n.contains("أفوكادو") || n.contains("جوافة") || n.contains("رمان") ||
-            n.contains("كيوي") || n.contains("شمام") || n.contains("تفاح") ||
-            n.contains("عنب") || n.contains("عمباء") || n.contains("زنجبيل") ->
+            n.contains("كيوي") || n.contains("تفاح") ||
+            n.contains("عنب") || n.contains("زنجبيل") ->
             R.drawable.img_dish_fresh_juices
 
         // Kunafa
@@ -260,8 +268,12 @@ fun dishFoodDrawableRes(dishName: String, category: String): Int {
         n.contains("جمبري") ->
             R.drawable.img_dish_shrimp
 
+        // Adeni Sayadiah fish & rice
+        n.contains("صيادية") ->
+            R.drawable.img_dish_fish_sayadiah
+
         // Fish & Seafood
-        n.contains("صيادية") || n.contains("سمك") || n.contains("لخم") ||
+        n.contains("سمك") || n.contains("لخم") ||
             n.contains("لُخم") || n.contains("لٌخم") || n.contains("بنجيز") ||
             n.contains("ديرك") || n.contains("اسكالوب") || n.contains("بحري") ->
             R.drawable.img_yemeni_seafood
@@ -279,9 +291,13 @@ fun dishFoodDrawableRes(dishName: String, category: String): Int {
             n.contains("تبولة") ->
             R.drawable.img_dish_salad
 
-        // Hummus, Mutabbal, Baba Ghanoush, Pickles, Olives, Dips
+        // Hummus, Mutabbal & Baba Ghanoush mezze
         n.contains("حمص") || n.contains("حُمص") || n.contains("متبل") ||
-            n.contains("بابا غنوج") || n.contains("مخلل") || n.contains("زيتون") ||
+            n.contains("بابا غنوج") ->
+            R.drawable.img_dish_hummus_mutabbal
+
+        // Pickles, Olives, Dips
+        n.contains("مخلل") || n.contains("زيتون") ||
             n.contains("زبادي") || n.contains("ثوم") || n.contains("صوص") ||
             n.contains("جبن أبو ولد") ->
             R.drawable.img_yemeni_appetizers
@@ -290,17 +306,24 @@ fun dishFoodDrawableRes(dishName: String, category: String): Int {
         n.contains("ملوح") || n.contains("رغيف") || n.contains("دبل كرس") ->
             R.drawable.img_dish_malawah
 
-        // Sweet Fattah, Masoub, Areekah
-        n.contains("فتة") || n.contains("فته") || n.contains("معصوب") ||
-            n.contains("عريكة") || n.contains("عريكه") ->
+        // Royal Maasoub & Areekah — distinct from sweet Fattah
+        n.contains("معصوب") || n.contains("عريكة") || n.contains("عريكه") ->
+            R.drawable.img_dish_maasoub_areekah
+
+        // Sweet Fattah
+        n.contains("فتة") || n.contains("فته") ->
             R.drawable.img_yemeni_fattah
 
         // Eggs & Tuna Qallaba
         n.contains("بيض") || (n.contains("تونة") && !n.contains("بيتزا") && !n.contains("سلط")) ->
             R.drawable.img_dish_eggs
 
-        // Foul, Fasoulia, Peas
-        n.contains("فول") || n.contains("فاصوليا") || n.contains("بازيليا") ->
+        // Yemeni Foul mudammas — distinct from Fasoulia & Peas
+        n.contains("فول") ->
+            R.drawable.img_dish_foul_yemeni
+
+        // Fasoulia & Peas
+        n.contains("فاصوليا") || n.contains("بازيليا") ->
             R.drawable.img_yemeni_breakfast
 
         // Liver (Kebdah)
@@ -315,11 +338,37 @@ fun dishFoodDrawableRes(dishName: String, category: String): Int {
         n.contains("معكرونة") || n.contains("باشاميل") || n.contains("شعيرية") ->
             R.drawable.img_dish_pasta
 
-        // Saltah, Fahsa, Oqdah, Duqqa, Tafayah
-        n.contains("سلتة") || n.contains("سلته") || n.contains("فحسة") || n.contains("فحسه") ||
-            n.contains("عقدة") || n.contains("عقده") || n.contains("دقة") || n.contains("دقه") ||
-            n.contains("طفاية") || n.contains("قلابة") || n.contains("مزموم") ||
+        // Yemeni specialties: Bint Al Sahn, Mutabbaq, Aseed, Shaoubia, Marsa, Maqshoush
+        n.contains("بنت الصحن") ->
+            R.drawable.img_dish_bint_alsahn
+        n.contains("مطبق") ->
+            R.drawable.img_dish_mutabbaq
+        n.contains("شعوبية") || n.contains("مرسة") || n.contains("مقشوش") ||
+            n.contains("رطب بالملوح") || n.contains("فطير يمني") ->
+            R.drawable.img_yemeni_fattah
+        n.contains("كبان") ->
+            R.drawable.img_dish_malawah
+        n.contains("عصيد") || n.contains("هريس") ->
+            R.drawable.img_yemeni_stew
+
+        // Araisi meat / marina bread grills (non-juice)
+        n.contains("مارينا") || n.contains("عرائسي") ->
+            R.drawable.img_dish_araisi_marina
+
+        // Oqdah (chicken vs meat clay pot) — checked BEFORE Saltah
+        (n.contains("عقدة") || n.contains("عقده")) && n.contains("دجاج") ->
+            R.drawable.img_dish_oqdah_chicken
+        n.contains("عقدة") || n.contains("عقده") || n.contains("دقة") || n.contains("دقه") ||
             n.contains("نفر ماكس") ->
+            R.drawable.img_dish_oqdah_meat
+
+        // Fahsa in stone maghsh — distinct from Saltah
+        n.contains("فحسة") || n.contains("فحسه") ->
+            R.drawable.img_dish_fahsah_clay
+
+        // Saltah, Qallaba, Tafayah
+        n.contains("سلتة") || n.contains("سلته") ||
+            n.contains("طفاية") || n.contains("قلابة") ->
             R.drawable.img_yemeni_saltah
 
         // Traditional Stews
@@ -328,32 +377,104 @@ fun dishFoodDrawableRes(dishName: String, category: String): Int {
             n.contains("مشكل عادي") || n.contains("هوري") || n.contains("مجموع") ->
             R.drawable.img_yemeni_stew
 
-        // Mandi, Haneeth, Madfoon, Whole lamb
-        n.contains("مندي") || n.contains("حنيذ") || n.contains("مدفون") ||
-            n.contains("ذبيحة") || n.contains("رأس غنم") ->
+        // Adeni Zurbian
+        n.contains("زربيان") ->
+            R.drawable.img_dish_zurbian_adeni
+
+        // Festive Quarter Lamb & Lamb Head Feast
+        n.contains("ذبيحة") || n.contains("رأس غنم") ->
+            R.drawable.img_dish_lamb_feast
+
+        // Haneeth
+        n.contains("حنيذ") ->
+            R.drawable.img_dish_haneeth_lamb
+
+        // Madfoon
+        n.contains("مدفون") ->
+            R.drawable.img_dish_madfoon_meat
+
+        // Madghout (meat vs chicken)
+        n.contains("مضغوط") && n.contains("لحم") ->
+            R.drawable.img_dish_zurbian_adeni
+        n.contains("مضغوط") ->
+            R.drawable.img_dish_madghout_chicken
+
+        // Mandi
+        n.contains("مندي") ->
             R.drawable.img_yemeni_mandi
 
-        // Yemeni specialties: Bint Al Sahn, Mutabbaq, Aseed, Shaoubia
-        n.contains("بنت الصحن") || n.contains("شعوبية") || n.contains("مطبق حلو") ->
-            R.drawable.img_yemeni_fattah
-        n.contains("مطبق") ->
-            R.drawable.img_dish_malawah
-        n.contains("عصيد") ->
-            R.drawable.img_yemeni_stew
-
-        // Zurbian, Biryani, Madghout, Peshawari
-        n.contains("زربيان") || n.contains("برياني") || n.contains("مضغوط") || n.contains("بشاور") ->
+        // Biryani, Saleeq, Peshawari
+        n.contains("برياني") || n.contains("بشاور") || n.contains("سليق") ->
             R.drawable.img_yemeni_biryani
 
-        // Madhbi, Grills, Kebab, Awsal, Shish, Rotisserie Chicken
-        n.contains("مضبي") || n.contains("مظبي") || n.contains("كباب") || n.contains("أوصال") || n.contains("شيش") ||
-            n.contains("فحم") || n.contains("شواية") || n.contains("مسحب") ||
-            n.contains("مسلوق") || n.contains("فروج") || n.contains("مبشور") ||
-            n.contains("مشاوي") || n.contains("مارينا") || n.contains("دفة") ||
-            n.contains("لحم صغار") ->
+        // Madhbi on volcanic stones — distinct from mixed grills
+        n.contains("مضبي") || n.contains("مظبي") ->
+            R.drawable.img_dish_madhbi_stone
+
+        // Shish Tawook & Chicken Kebab Skewers
+        n.contains("شيش") || n.contains("كباب دجاج") ->
+            R.drawable.img_dish_shish_tawook
+
+        // Meat Kebab Skewers (Baladi, Khashkhash, Hindi)
+        n.contains("كباب") ->
+            R.drawable.img_dish_kebab_skewers
+
+        // Awsal Meat Cubes, Mazmoum, Lahm Sighar
+        n.contains("أوصال") || n.contains("مزموم") || n.contains("لحم صغار") ->
+            R.drawable.img_dish_awsal_meat
+
+        // Golden Rotisserie Chicken (Shawaya / Maslouq)
+        n.contains("شواية") || n.contains("مسلوق") || n.contains("مسحب") ->
+            R.drawable.img_dish_shawaya_rotisserie
+
+        // Charcoal Chicken / Farooj / Daffah
+        n.contains("فحم") || n.contains("فروج") || n.contains("دفة") ->
+            R.drawable.img_dish_charcoal_chicken
+
+        // Mixed Grills & Mabshoor
+        n.contains("مشاوي") || n.contains("مبشور") ->
             R.drawable.img_yemeni_grills
 
         else -> categoryFoodDrawableRes(category)
+    }
+}
+
+private fun dishSubtitleHint(dishName: String, category: String): String {
+    val n = dishName.lowercase()
+    return when {
+        n.contains("مندي") -> "أرز بسمتي مبهر على نار هادئة مع الدقوس"
+        n.contains("حنيذ") -> "متبل بالمرخ والتوابل اليمنية الأصيلة"
+        n.contains("مدفون") -> "مطبوخ بالتوابل والزعفران مع أرز فاخر"
+        n.contains("مضغوط") -> "أرز مضغوط بالبهارات اليمنية والدقوس الحار"
+        n.contains("زربيان") -> "نكهة عدنية أصيلة بالزعفران والبطاطس"
+        n.contains("برياني") -> "أرز هندي معطر بالهيل والبصل المقرمش"
+        n.contains("عقدة") -> "في المغش الحجري مع الخضار والملوح الساخن"
+        n.contains("سلتة") || n.contains("فحسة") -> "حار على الجمر مع الحلبة والملوح الطازج"
+        n.contains("كبده") || n.contains("كبدة") -> "طازجة مقلقلة على الصاج بالبهارات والكمون"
+        n.contains("كباب") -> "أسياخ طازجة مشوية على الفحم مع الثوم"
+        n.contains("شيش") -> "دجاج متبل بالزبادي والبابريكا على الفحم"
+        n.contains("أوصال") -> "مكعبات لحم بلدي متبلة ومشوية على الجمر"
+        n.contains("مارينا") || n.contains("عرائسي") -> "لحم متبل محشو بخبز محمص على الفحم"
+        n.contains("مشاوي") || n.contains("مبشور") -> "تشكيلة فاخرة من مشاوي دريم سيتي"
+        n.contains("فحم") || n.contains("فروج") || n.contains("شواية") -> "دجاج ذهبي مقرمش بتتبيلة الفحم الخاصة"
+        n.contains("دفة") || n.contains("لحم صغار") || n.contains("مزموم") -> "محضر طازجاً بالبهارات اليمنية الأصيلة"
+        n.contains("ذبيحة") || n.contains("رأس غنم") -> "مناسب للولائم والمناسبات العائلية"
+        n.contains("برمة") -> "مرق يمني أصيل بالخضار والتوابل الدافئة"
+        n.contains("بنت الصحن") -> "رقائق مورقة بالسمن البلدي والعسل الطبيعي"
+        n.contains("مطبق") -> "محضّر طازجاً على الصاج بحشوة غنية"
+        n.contains("شاي عدني") -> "محضّر بالحليب والهيل على الطريقة العدنية"
+        n.contains("قهوة قشر") -> "مشروب يمني دافئ بالزنجبيل والقرفة"
+        n.contains("بيتزا") -> "عجينة طرية بصلصة الطماطم وجبنة الموزاريلا"
+        n.contains("برجر") || n.contains("زنجر") -> "تقدم ساخنة مع الصوص الخاص والخضار"
+        n.contains("شاورما") -> "متبلة بالبهارات العربية مع صوص الثوم"
+        n.contains("بروست") -> "دجاج مقرمش يقدم مع البطاطس والثوم"
+        n.contains("سمك") || n.contains("صيادية") || n.contains("جمبري") -> "مأكولات بحرية طازجة يومياً بتتبيلة خاصة"
+        n.contains("عصير") || n.contains("كوكتيل") -> "محضر طازجاً من أجود الفواكه الطبيعية"
+        n.contains("كنافة") || n.contains("بقلاوة") || n.contains("بسبوسة") -> "حلوى شرقية طازجة محضرة يومياً"
+        n.contains("كيك") || n.contains("تشيز") || n.contains("ترته") -> "حلوى فاخرة بنكهة غنية وتقديم مميز"
+        n.contains("سلط") || n.contains("تبولة") || n.contains("فتوش") -> "خضار طازجة يومياً مع التتبيلة الخاصة"
+        category.contains("يمنية") -> "طبق يمني أصيل من مطبخ دريم سيتي"
+        else -> "محضّر طازجاً يومياً بأجود المكونات"
     }
 }
 
@@ -772,7 +893,8 @@ fun DishCard(
                         }
                     }
                     Surface(
-                        color = Color.Black.copy(alpha = 0.58f),
+                        color = Color(0xB813100D),
+                        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.22f)),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -781,26 +903,38 @@ fun DishCard(
                         Text(
                             text = item.category,
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFFFE5B4),
+                            color = Color(0xFFFAF6F0),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
-            Column(modifier = Modifier.padding(start = 11.dp, end = 6.dp, top = 4.dp, bottom = 8.dp)) {
+            val subtitleText = remember(item.description, item.name, item.category) {
+                item.description.ifBlank { dishSubtitleHint(item.name, item.category) }
+            }
+            Column(modifier = Modifier.padding(start = 11.dp, end = 6.dp, top = 8.dp, bottom = 6.dp)) {
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    minLines = 2,
-                    lineHeight = 19.sp
+                    lineHeight = 19.sp,
+                    modifier = Modifier.padding(end = 5.dp)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitleText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 5.dp)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
