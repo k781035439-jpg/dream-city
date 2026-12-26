@@ -69,6 +69,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OrderTrackingScreen
 import com.example.ui.screens.OrdersListScreen
 import com.example.ui.screens.SmartPickerScreen
+import com.example.ui.screens.WelcomeOnboardingScreen
 import com.example.ui.theme.DreamCityTheme
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -93,11 +94,12 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val showSplash by vm.showSplash.collectAsStateWithLifecycle()
 
+    val onboardingCompleted by vm.onboardingCompleted.collectAsStateWithLifecycle()
     val firebaseReady = remember(context) { FirebaseInitHelper.ensureReady(context) }
     var currentUser by remember(firebaseReady) {
         mutableStateOf(if (firebaseReady) Firebase.auth.currentUser else null)
     }
-    var guestBrowseMode by remember { mutableStateOf(false) }
+    var showCloudAuthScreen by remember { mutableStateOf(false) }
     var guestSignInNotice by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(firebaseReady) {
@@ -105,7 +107,7 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
             if (auth.currentUser != null) {
-                guestBrowseMode = false
+                showCloudAuthScreen = false
                 guestSignInNotice = null
             }
         }
@@ -127,52 +129,74 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
 
     DreamCityTheme(themeMode = themeMode) {
         AtmosphereBackground {
-            if (!firebaseReady) {
-                if (guestBrowseMode) {
-                    CustomerOfflineMenuContent(
-                        vm = vm,
-                        onRequestSignIn = { msg ->
-                            guestSignInNotice = msg
-                            guestBrowseMode = false
+            when {
+                !onboardingCompleted && currentUser == null -> {
+                    WelcomeOnboardingScreen(
+                        restaurantName = "مطاعم دريم سيتي",
+                        tagline = "طعم أصيل .. جودة عالية",
+                        onStartOrdering = {
+                            vm.completeOnboarding()
+                            showCloudAuthScreen = false
+                        },
+                        onGoogleSignIn = {
+                            vm.completeOnboarding()
+                            guestSignInNotice = null
+                            showCloudAuthScreen = true
                         }
-                    )
-                } else {
-                    AppBlockedScreen(
-                        title = "إعداد الاتصال السحابي غير مكتمل",
-                        message = "تحتاج هذه النسخة إلى ملف إعدادات Firebase لإتمام الاتصال عبر الإنترنت.",
-                        isMaintenance = true
                     )
                 }
-            } else if (currentUser == null) {
-                if (guestBrowseMode) {
-                    CustomerOfflineMenuContent(
-                        vm = vm,
-                        onRequestSignIn = { msg ->
-                            guestSignInNotice = msg
-                            guestBrowseMode = false
-                        }
-                    )
-                } else {
+
+                !firebaseReady -> {
+                    if (onboardingCompleted && !showCloudAuthScreen) {
+                        CustomerOfflineMenuContent(
+                            vm = vm,
+                            onRequestSignIn = { msg ->
+                                guestSignInNotice = msg
+                                showCloudAuthScreen = true
+                            }
+                        )
+                    } else {
+                        AppBlockedScreen(
+                            title = "إعداد الاتصال السحابي غير مكتمل",
+                            message = "تحتاج هذه النسخة إلى ملف إعدادات Firebase لإتمام الاتصال عبر الإنترنت.",
+                            isMaintenance = true
+                        )
+                    }
+                }
+
+                currentUser == null && showCloudAuthScreen -> {
                     CloudAuthScreen(
                         appTitle = "مطاعم دريم سيتي",
                         subtitle = "سجّل الدخول بحساب Google لحفظ طلباتك ومتابعتها عبر الإنترنت لحظياً.",
                         onAuthSuccess = {
-                            guestBrowseMode = false
+                            showCloudAuthScreen = false
                             guestSignInNotice = null
                             currentUser = Firebase.auth.currentUser
                         },
-                        secondaryActionLabel = "تصفح المنيو فقط (بدون حساب)",
+                        secondaryActionLabel = "العودة لتصفح المنيو كزائر",
                         onSecondaryAction = {
                             guestSignInNotice = null
-                            guestBrowseMode = true
+                            showCloudAuthScreen = false
                         },
                         initialNotice = guestSignInNotice
                     )
                 }
-            } else {
-                val uid = currentUser!!.uid
-                key(uid) {
-                    CustomerSignedInContent(vm = vm)
+
+                currentUser == null -> {
+                    CustomerOfflineMenuContent(
+                        vm = vm,
+                        onRequestSignIn = { msg ->
+                            guestSignInNotice = msg
+                            showCloudAuthScreen = true
+                        }
+                    )
+                }
+
+                else -> {
+                    val uid = currentUser!!.uid
+                    key(uid) {
+                        CustomerSignedInContent(vm = vm)
+                    }
                 }
             }
 
@@ -283,7 +307,15 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
 
     val cartLines by vm.cartLines.collectAsStateWithLifecycle()
     val cartCount by vm.cartCount.collectAsStateWithLifecycle()
+    val cartQuantities by vm.cartQuantities.collectAsStateWithLifecycle()
     val cartSubtotal by vm.cartSubtotal.collectAsStateWithLifecycle()
+    val suggestedAddons = remember(menuItems, cartQuantities) {
+        menuItems.filter {
+            it.isAvailable &&
+                !cartQuantities.containsKey(it.id) &&
+                (it.category.contains("مشروب") || it.category.contains("حلويات") || it.category.contains("سلط") || it.category.contains("مقبلات"))
+        }.take(8)
+    }
 
     val orders by vm.orders.collectAsStateWithLifecycle()
     val allOrderMessages by vm.allOrderMessages.collectAsStateWithLifecycle()
@@ -336,6 +368,10 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
         return
     }
 
+    BackHandler(enabled = destination is AppDestination.Main && currentTab == CustomerTab.SMART_PICKER) {
+        vm.selectTab(CustomerTab.HOME)
+    }
+
     Scaffold(
         containerColor = Color.Transparent,
         contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
@@ -380,6 +416,8 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
                             allMenuItems = menuItems,
                             cartCount = cartCount,
                             cartSubtotal = cartSubtotal,
+                            cartQuantities = cartQuantities,
+                            onUpdateCartQty = vm::updateCartQty,
                             onOpenCart = { vm.selectTab(CustomerTab.CART) }
                         )
 
@@ -401,6 +439,8 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
                             subtotal = cartSubtotal,
                             settings = settings,
                             drivers = drivers,
+                            suggestedAddons = suggestedAddons,
+                            onAddAddon = vm::addToCart,
                             onUpdateQty = vm::updateCartQty,
                             onReadLocation = { vm.readLastKnownLocation(context) },
                             onBrowseMenu = { vm.selectTab(CustomerTab.HOME) },
@@ -440,7 +480,11 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
                         CustomerTab.ORDERS -> OrdersListScreen(
                             orders = orders,
                             onOpenOrder = { id -> vm.navigateTo(AppDestination.OrderTracking(id)) },
-                            onBrowseMenu = { vm.selectTab(CustomerTab.HOME) }
+                            onBrowseMenu = { vm.selectTab(CustomerTab.HOME) },
+                            onReorder = { ord ->
+                                vm.reorderFromOrder(ord)
+                                vm.selectTab(CustomerTab.CART)
+                            }
                         )
                     }
                 }
@@ -454,7 +498,9 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
                         items = catItems,
                         onBack = vm::popBack,
                         onDishClick = { vm.showDishDetail(it) },
-                        onAddToCart = vm::addToCart
+                        onAddToCart = vm::addToCart,
+                        cartQuantities = cartQuantities,
+                        onUpdateCartQty = vm::updateCartQty
                     )
                 }
 
@@ -541,7 +587,15 @@ private fun CustomerOfflineMenuContent(
 
     val cartLines by vm.cartLines.collectAsStateWithLifecycle()
     val cartCount by vm.cartCount.collectAsStateWithLifecycle()
+    val cartQuantities by vm.cartQuantities.collectAsStateWithLifecycle()
     val cartSubtotal by vm.cartSubtotal.collectAsStateWithLifecycle()
+    val suggestedAddons = remember(menuItems, cartQuantities) {
+        menuItems.filter {
+            it.isAvailable &&
+                !cartQuantities.containsKey(it.id) &&
+                (it.category.contains("مشروب") || it.category.contains("حلويات") || it.category.contains("سلط") || it.category.contains("مقبلات"))
+        }.take(8)
+    }
     val orders by vm.orders.collectAsStateWithLifecycle()
     val drivers by vm.drivers.collectAsStateWithLifecycle()
     val smartResult by vm.smartResult.collectAsStateWithLifecycle()
@@ -657,6 +711,8 @@ private fun CustomerOfflineMenuContent(
                                 allMenuItems = menuItems,
                                 cartCount = cartCount,
                                 cartSubtotal = cartSubtotal,
+                                cartQuantities = cartQuantities,
+                                onUpdateCartQty = vm::updateCartQty,
                                 onOpenCart = { vm.selectTab(CustomerTab.CART) }
                             )
 
@@ -678,6 +734,8 @@ private fun CustomerOfflineMenuContent(
                                 subtotal = cartSubtotal,
                                 settings = settings,
                                 drivers = drivers,
+                                suggestedAddons = suggestedAddons,
+                                onAddAddon = vm::addToCart,
                                 onUpdateQty = vm::updateCartQty,
                                 onReadLocation = { vm.readLastKnownLocation(context) },
                                 onBrowseMenu = { vm.selectTab(CustomerTab.HOME) },
@@ -695,7 +753,11 @@ private fun CustomerOfflineMenuContent(
                                         snackbarHostState.showSnackbar("سجّل الدخول بحساب Google لمتابعة حالة الطلبات والتواصل مع المطعم.")
                                     }
                                 },
-                                onBrowseMenu = { vm.selectTab(CustomerTab.HOME) }
+                                onBrowseMenu = { vm.selectTab(CustomerTab.HOME) },
+                                onReorder = { ord ->
+                                    vm.reorderFromOrder(ord)
+                                    vm.selectTab(CustomerTab.CART)
+                                }
                             )
                         }
                     }
@@ -709,7 +771,9 @@ private fun CustomerOfflineMenuContent(
                             items = catItems,
                             onBack = vm::popBack,
                             onDishClick = { vm.showDishDetail(it) },
-                            onAddToCart = vm::addToCart
+                            onAddToCart = vm::addToCart,
+                            cartQuantities = cartQuantities,
+                            onUpdateCartQty = vm::updateCartQty
                         )
                     }
 

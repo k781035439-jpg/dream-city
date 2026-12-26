@@ -90,7 +90,7 @@ data class AppSettingsEntity(
     @PrimaryKey val id: Int = 1,
     val restaurantName: String = "مطاعم دريم سيتي",
     val tagline: String = "طعم أصيل .. جودة عالية",
-    val themeMode: String = "night",
+    val themeMode: String = "day",
     val whatsappNumber: String = "",
     val deliveryOnly: Boolean = false,
     val storeLat: Double? = 15.3694,

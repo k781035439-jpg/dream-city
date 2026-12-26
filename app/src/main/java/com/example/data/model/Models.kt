@@ -29,7 +29,7 @@ enum class ThemeMode(val key: String, val labelAr: String) {
     }
 
     companion object {
-        fun fromKey(key: String): ThemeMode = entries.firstOrNull { it.key == key } ?: NIGHT
+        fun fromKey(key: String): ThemeMode = entries.firstOrNull { it.key == key } ?: DAY
     }
 }
 

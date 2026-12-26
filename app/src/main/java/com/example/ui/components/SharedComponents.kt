@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -11,7 +12,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -32,21 +37,28 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.LocalBar
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -54,11 +66,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -66,9 +78,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -79,6 +94,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -86,6 +102,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -103,15 +120,22 @@ import com.example.data.local.MenuItemEntity
 import com.example.data.model.CustomerTab
 import com.example.data.model.DreamCityCatalog
 import com.example.data.model.OrderStage
+import com.example.ui.theme.BrandEmerald
+import com.example.ui.theme.BrandEmeraldLight
+import com.example.ui.theme.BrandEmeraldSoft
 import com.example.ui.theme.BrandOrange
+import com.example.ui.theme.BrandOrangeDark
+import com.example.ui.theme.BrandOrangeSoft
 import com.example.ui.theme.StatusDanger
 import com.example.ui.theme.StatusInfo
 import com.example.ui.theme.StatusSuccess
 import com.example.ui.theme.StatusWarning
+import com.example.util.ExternalIntents
 import com.example.util.FormatAndJson
 import com.example.util.ImageStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
@@ -152,13 +176,12 @@ fun DreamCityLogoBadge(
     size: Dp = 56.dp,
     modifier: Modifier = Modifier
 ) {
-    val primary = MaterialTheme.colorScheme.primary
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color(0xFF0F1D17))
-            .border(2.dp, primary, CircleShape),
+            .background(Color.White)
+            .border(1.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Image(
@@ -524,76 +547,88 @@ fun SplashScreenOverlay(
     isStaffMode: Boolean = false,
     onDismiss: () -> Unit
 ) {
-    val scale = remember { Animatable(0.55f) }
-    val alpha = remember { Animatable(0f) }
-    val infinite = rememberInfiniteTransition(label = "welcome_aura")
+    val logoScale = remember { Animatable(0.68f) }
+    val titleAlpha = remember { Animatable(0f) }
+    val taglineAlpha = remember { Animatable(0f) }
+    val infinite = rememberInfiniteTransition(label = "luxury_splash_rings")
     val pulse by infinite.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.18f,
-        animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "pulse"
+        initialValue = 0.92f,
+        targetValue = 1.16f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "ring_pulse"
     )
     val orbit by infinite.animateFloat(
         initialValue = 0f,
         targetValue = (Math.PI * 2).toFloat(),
-        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
-        label = "orbit"
+        animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Restart),
+        label = "ring_orbit"
     )
 
     LaunchedEffect(visible) {
         if (visible) {
-            scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
-            alpha.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
-            delay(if (isStaffMode) 1500 else 2000)
+            launch {
+                logoScale.animateTo(
+                    1f,
+                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+                )
+            }
+            delay(200)
+            launch { titleAlpha.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) }
+            delay(180)
+            launch { taglineAlpha.animateTo(1f, tween(340, easing = FastOutSlowInEasing)) }
+            delay(if (isStaffMode) 820 else 920)
             onDismiss()
         }
     }
 
     AnimatedVisibility(
         visible = visible,
-        exit = fadeOut(tween(450))
+        exit = fadeOut(tween(360))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        if (isStaffMode) listOf(Color(0xFF1D1813), Color(0xFF13100D), Color(0xFF0C0A08))
-                        else listOf(Color(0xFF231B13), Color(0xFF13100D), Color(0xFF0C0A08))
+                        listOf(
+                            Color(0xFFFFFFFF),
+                            Color(0xFFF8F9FA),
+                            BrandEmeraldSoft.copy(alpha = 0.45f)
+                        )
                     )
                 )
                 .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center
         ) {
-            // Pulsing golden halo rings + orbiting sparkles
+            // Subtle emerald & orange concentric glowing halo rings
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val center = Offset(size.width / 2f, size.height * 0.41f)
-                val baseR = size.minDimension * 0.28f
+                val center = Offset(size.width / 2f, size.height * 0.44f)
+                val baseR = size.minDimension * 0.25f
                 drawCircle(
-                    color = Color(0xFFF5B041).copy(alpha = 0.12f),
-                    radius = baseR * pulse * 1.25f,
+                    color = BrandEmerald.copy(alpha = 0.06f),
+                    radius = baseR * pulse * 1.48f,
                     center = center
                 )
                 drawCircle(
-                    color = Color(0xFFFDE68A).copy(alpha = 0.30f),
-                    radius = baseR * pulse,
+                    color = BrandOrange.copy(alpha = 0.14f),
+                    radius = baseR * pulse * 1.18f,
                     center = center,
                     style = Stroke(width = 3f)
                 )
                 drawCircle(
-                    color = Color(0xFFF5B041).copy(alpha = 0.18f),
-                    radius = baseR * 1.48f,
+                    color = BrandEmerald.copy(alpha = 0.18f),
+                    radius = baseR * 1.02f,
                     center = center,
-                    style = Stroke(width = 2f)
+                    style = Stroke(width = 2.5f)
                 )
-                for (i in 0 until 8) {
-                    val angle = orbit + i * (Math.PI / 4.0).toFloat()
-                    val dist = baseR * (1.22f + (i % 2) * 0.22f)
+                for (i in 0 until 6) {
+                    val angle = orbit + i * (Math.PI / 3.0).toFloat()
+                    val dist = baseR * (1.20f + (i % 2) * 0.18f)
                     val px = center.x + cos(angle) * dist
                     val py = center.y + sin(angle) * dist
                     drawCircle(
-                        color = Color(0xFFFDE68A).copy(alpha = if (i % 2 == 0) 0.78f else 0.35f),
-                        radius = if (i % 2 == 0) 6f else 4f,
+                        color = if (i % 2 == 0) BrandOrange.copy(alpha = 0.55f) else BrandEmerald.copy(alpha = 0.45f),
+                        radius = if (i % 2 == 0) 6f else 4.5f,
                         center = Offset(px, py)
                     )
                 }
@@ -603,13 +638,16 @@ fun SplashScreenOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(28.dp)
             ) {
+                // Crisp elevated circular restaurant emblem
                 Box(
                     modifier = Modifier
-                        .size(196.dp)
-                        .scale(scale.value)
+                        .size(164.dp)
+                        .scale(logoScale.value)
+                        .shadow(18.dp, CircleShape, ambientColor = BrandEmerald.copy(alpha = 0.22f), spotColor = BrandEmerald.copy(alpha = 0.18f))
                         .clip(CircleShape)
-                        .background(Color(0xFF0F1D17))
-                        .border(3.dp, Color(0xFFF5B041), CircleShape),
+                        .background(Color.White)
+                        .border(4.dp, Color.White, CircleShape)
+                        .border(1.5.dp, BrandEmerald.copy(alpha = 0.22f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -619,52 +657,32 @@ fun SplashScreenOverlay(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(26.dp))
                 Text(
-                    text = if (isStaffMode) "بوابة إدارة $restaurantName" else "أهلاً وسهلاً بكم في",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color(0xFFFAF6F0).copy(alpha = 0.94f),
+                    text = if (isStaffMode) "بوابة إدارة $restaurantName" else restaurantName,
+                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Black),
+                    color = BrandEmerald,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.alpha(alpha.value)
+                    modifier = Modifier.alpha(titleAlpha.value)
                 )
-                if (!isStaffMode) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = restaurantName,
-                        style = MaterialTheme.typography.displayLarge,
-                        color = Color(0xFFF5B041),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.alpha(alpha.value)
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = if (isStaffMode) "لوحة المحاسب • السائق • المطبخ • الإدارة" else tagline.ifBlank { "طعم أصيل .. جودة عالية" },
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFFB3A798),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.alpha(alpha.value)
+                    modifier = Modifier.alpha(taglineAlpha.value)
                 )
-                Spacer(modifier = Modifier.height(34.dp))
-                Button(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(28.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFF5B041),
-                        contentColor = Color(0xFF1B1204)
-                    ),
-                    contentPadding = PaddingValues(horizontal = 36.dp, vertical = 14.dp),
+                Spacer(modifier = Modifier.height(14.dp))
+                // Slim emerald-to-orange accent bar
+                Box(
                     modifier = Modifier
-                        .alpha(alpha.value)
-                        .heightIn(min = 54.dp)
-                        .testTag("welcome_enter_button")
-                ) {
-                    Text(
-                        text = if (isStaffMode) "الدخول إلى لوحة الإدارة" else "ادخل إلى المنيو",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                        .alpha(taglineAlpha.value)
+                        .width(68.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Brush.horizontalGradient(listOf(BrandEmerald, BrandOrange)))
+                )
             }
         }
     }
@@ -729,13 +747,13 @@ fun CategoryCard(
     val drawableRes = remember(categoryName) { categoryFoodDrawableRes(categoryName) }
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1.12f)
+            .aspectRatio(1.06f)
             .testTag("category_card_$categoryName")
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -752,41 +770,262 @@ fun CategoryCard(
                         Brush.verticalGradient(
                             0.0f to Color.Transparent,
                             0.42f to Color.Transparent,
-                            0.74f to Color(0x9E0E0E11),
-                            1.0f to Color(0xEB0E0E11)
+                            0.74f to Color(0x9906241B),
+                            1.0f to Color(0xE8041C14)
                         )
                     )
             )
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween,
+            Surface(
+                color = BrandOrange,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = "$itemCount صنف",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                )
+            }
+            Text(
+                text = categoryName,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 20.sp,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 11.dp)
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Approved Global Food App Horizontal Dish Card:
+ * Pure white card, rounded square photo, bold title, concise 2-line description,
+ * bold emerald price, and circular orange '+' button morphing into '- qty +' stepper.
+ */
+@Composable
+fun HorizontalDishCard(
+    item: MenuItemEntity,
+    qtyInCart: Int = 0,
+    onClick: () -> Unit,
+    onAddClick: () -> Unit,
+    onUpdateQty: ((Int) -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val subtitleText = remember(item.description, item.name, item.category) {
+        item.description.ifBlank { dishSubtitleHint(item.name, item.category) }
+    }
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("dish_card_${item.id}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Right-side (RTL start) rounded square food photo
+            Box(
+                modifier = Modifier
+                    .size(94.dp)
+                    .clip(RoundedCornerShape(14.dp))
+            ) {
+                DishImage(
+                    imagePath = item.imageUri,
+                    category = item.category,
+                    contentDescription = item.name,
+                    dishName = item.name,
+                    iconSize = 36.dp,
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (!item.isAvailable) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(color = StatusDanger, shape = RoundedCornerShape(8.dp)) {
+                            Text(
+                                text = "غير متوفر",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                } else if (item.isPopular || item.tags.contains("مميز")) {
+                    Surface(
+                        color = BrandOrange,
+                        shape = RoundedCornerShape(bottomEnd = 10.dp),
+                        modifier = Modifier.align(Alignment.TopStart)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = "مميز",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            // Details column
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = categoryName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
+                    text = item.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = subtitleText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    lineHeight = 19.sp,
-                    modifier = Modifier.weight(1f)
+                    lineHeight = 17.sp
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Surface(
-                    color = Color.White.copy(alpha = 0.18f),
-                    shape = RoundedCornerShape(8.dp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "$itemCount",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        text = FormatAndJson.formatPriceYr(item.price),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = BrandEmerald
                     )
+
+                    AnimatedContent(
+                        targetState = qtyInCart > 0 && onUpdateQty != null,
+                        transitionSpec = {
+                            (fadeIn(tween(180)) + scaleIn(initialScale = 0.8f)) togetherWith
+                                (fadeOut(tween(140)) + scaleOut(targetScale = 0.8f))
+                        },
+                        label = "add_stepper_morph"
+                    ) { showStepper ->
+                        if (showStepper && onUpdateQty != null) {
+                            Surface(
+                                color = BrandOrangeSoft,
+                                border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.45f)),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier.padding(horizontal = 2.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White)
+                                            .clickable { onUpdateQty(-1) }
+                                            .testTag("dec_dish_${item.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Remove,
+                                            contentDescription = "تقليل ${item.name}",
+                                            tint = BrandOrange,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "$qtyInCart",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Black,
+                                        color = BrandOrangeDark,
+                                        modifier = Modifier.padding(horizontal = 6.dp)
+                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(BrandOrange)
+                                            .clickable { onUpdateQty(1) }
+                                            .testTag("inc_dish_${item.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = "زيادة ${item.name}",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            IconButton(
+                                onClick = onAddClick,
+                                enabled = item.isAvailable,
+                                modifier = Modifier.testTag("add_dish_${item.id}")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .shadow(if (item.isAvailable) 4.dp else 0.dp, CircleShape, spotColor = BrandOrange.copy(alpha = 0.4f))
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (item.isAvailable) BrandOrange
+                                            else MaterialTheme.colorScheme.surfaceVariant
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "إضافة ${item.name}",
+                                        tint = if (item.isAvailable) Color.White
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -803,9 +1042,9 @@ fun DishCard(
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier
             .fillMaxWidth()
             .testTag("dish_card_${item.id}")
@@ -829,7 +1068,7 @@ fun DishCard(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.6f)),
+                            .background(Color.Black.copy(alpha = 0.55f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(color = StatusDanger, shape = RoundedCornerShape(10.dp)) {
@@ -844,8 +1083,8 @@ fun DishCard(
                     }
                 } else if (item.isPopular || item.tags.contains("مميز")) {
                     Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(8.dp),
+                        color = BrandOrange,
+                        shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(8.dp)
@@ -854,8 +1093,8 @@ fun DishCard(
                             text = "مميز",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
@@ -877,7 +1116,7 @@ fun DishCard(
                 Text(
                     text = subtitleText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(end = 7.dp)
@@ -891,8 +1130,8 @@ fun DishCard(
                     Text(
                         text = FormatAndJson.formatPriceYr(item.price),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary
+                        fontWeight = FontWeight.Black,
+                        color = BrandEmerald
                     )
                     IconButton(
                         onClick = onAddClick,
@@ -901,10 +1140,10 @@ fun DishCard(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(36.dp)
+                                .clip(CircleShape)
                                 .background(
-                                    if (item.isAvailable) MaterialTheme.colorScheme.primary
+                                    if (item.isAvailable) BrandOrange
                                     else MaterialTheme.colorScheme.surfaceVariant
                                 ),
                             contentAlignment = Alignment.Center
@@ -912,9 +1151,9 @@ fun DishCard(
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = "إضافة ${item.name}",
-                                tint = if (item.isAvailable) MaterialTheme.colorScheme.onPrimary
+                                tint = if (item.isAvailable) Color.White
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -1014,14 +1253,15 @@ fun DreamCityBottomBar(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
+        shadowElevation = 10.dp,
+        tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(0.75.dp)
+                    .height(1.dp)
                     .background(MaterialTheme.colorScheme.outline)
             )
             NavigationBar(
@@ -1032,12 +1272,11 @@ fun DreamCityBottomBar(
                 val items = listOf(
                     Triple(CustomerTab.HOME, "الرئيسية", Icons.Rounded.Home),
                     Triple(CustomerTab.CATEGORIES, "الأقسام", Icons.Rounded.GridView),
-                    Triple(CustomerTab.SMART_PICKER, "اختار لي", Icons.Rounded.AutoAwesome),
                     Triple(CustomerTab.CART, "السلة", Icons.Rounded.ShoppingCart),
                     Triple(CustomerTab.ORDERS, "طلباتي", Icons.Rounded.Inventory2)
                 )
                 items.forEach { (tab, label, icon) ->
-                    val selected = currentTab == tab
+                    val selected = currentTab == tab || (tab == CustomerTab.HOME && currentTab == CustomerTab.SMART_PICKER)
                     NavigationBarItem(
                         selected = selected,
                         onClick = { onSelectTab(tab) },
@@ -1046,10 +1285,13 @@ fun DreamCityBottomBar(
                                 BadgedBox(
                                     badge = {
                                         Badge(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                            containerColor = BrandOrange,
+                                            contentColor = Color.White
                                         ) {
-                                            Text(if (cartCount > 99) "99+" else "$cartCount")
+                                            Text(
+                                                text = if (cartCount > 99) "99+" else "$cartCount",
+                                                fontWeight = FontWeight.Bold
+                                            )
                                         }
                                     }
                                 ) {
@@ -1063,14 +1305,14 @@ fun DreamCityBottomBar(
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
                                 maxLines = 1
                             )
                         },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            selectedIconColor = BrandEmerald,
+                            selectedTextColor = BrandEmerald,
+                            indicatorColor = BrandEmeraldSoft,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                         ),
@@ -1089,198 +1331,420 @@ fun DishDetailDialog(
     onDismiss: () -> Unit,
     onAddDish: (MenuItemEntity) -> Unit
 ) {
-    val visual = remember(item.category) { DreamCityCatalog.visualFor(item.category) }
+    val context = LocalContext.current
+    var quantity by remember(item.id) { mutableIntStateOf(1) }
+    val descText = remember(item.description, item.name, item.category) {
+        item.description.ifBlank { dishSubtitleHint(item.name, item.category) }
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
-        Card(
-            shape = RoundedCornerShape(26.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxSize()
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Box(
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(238.dp)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 112.dp)
                 ) {
-                    DishImage(
-                        imagePath = item.imageUri,
-                        category = item.category,
-                        contentDescription = item.name,
-                        dishName = item.name,
-                        iconSize = 72.dp,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    // Full-bleed hero food photo with rounded bottom corners
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.0f to Color.Transparent,
-                                    0.62f to Color.Transparent,
-                                    1.0f to Color(0xB813100D)
-                                )
-                            )
-                    )
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .testTag("close_dish_dialog")
+                            .fillMaxWidth()
+                            .height(310.dp)
+                            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
                     ) {
+                        DishImage(
+                            imagePath = item.imageUri,
+                            category = item.category,
+                            contentDescription = item.name,
+                            dishName = item.name,
+                            iconSize = 80.dp,
+                            modifier = Modifier.fillMaxSize()
+                        )
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xB813100D)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "إغلاق", tint = Color.White)
-                        }
-                    }
-                    Surface(
-                        color = Color(0xC713100D),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(12.dp)
-                    ) {
-                        Text(
-                            text = item.category,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.0f to Color(0x55000000),
+                                        0.28f to Color.Transparent,
+                                        0.72f to Color.Transparent,
+                                        1.0f to Color(0x66000000)
+                                    )
+                                )
                         )
-                    }
-                }
 
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = FormatAndJson.formatPriceYr(item.price),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    if (item.description.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = item.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (item.tags.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item.tags.take(4).forEach { tag ->
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(12.dp)
+                        // Top floating circular controls
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.testTag("close_dish_dialog")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .shadow(4.dp, CircleShape)
+                                        .clip(CircleShape)
+                                        .background(Color.White),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = tag,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "رجوع",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    ExternalIntents.shareText(
+                                        context,
+                                        item.name,
+                                        "${item.name} - ${FormatAndJson.formatPriceYr(item.price)}\n${descText}"
+                                    )
+                                },
+                                modifier = Modifier.testTag("share_dish_button")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .shadow(4.dp, CircleShape)
+                                        .clip(CircleShape)
+                                        .background(Color.White),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Share,
+                                        contentDescription = "مشاركة الوجبة",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
                         }
-                    }
-                    if (suggestedDrink != null && suggestedDrink.id != item.id) {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                            modifier = Modifier.fillMaxWidth()
+
+                        // Bottom orange popular pill over hero image
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    DishImage(
-                                        imagePath = suggestedDrink.imageUri,
-                                        category = suggestedDrink.category,
-                                        contentDescription = suggestedDrink.name,
-                                        dishName = suggestedDrink.name,
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column {
-                                        Text(
-                                            text = "يتنسّق مع: ${suggestedDrink.name}",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                            if (item.isPopular || item.tags.contains("مميز")) {
+                                Surface(color = BrandOrange, shape = RoundedCornerShape(50)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.LocalFireDepartment,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                         Text(
-                                            text = FormatAndJson.formatPriceYr(suggestedDrink.price),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
+                                            text = "الأكثر طلباً",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
                                         )
                                     }
                                 }
-                                OutlinedButton(
-                                    onClick = { onAddDish(suggestedDrink) },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Text("أضفه")
-                                }
+                            }
+                            Surface(color = Color.White.copy(alpha = 0.94f), shape = RoundedCornerShape(50)) {
+                                Text(
+                                    text = item.category,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = BrandEmerald,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    // Details body
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(0.4f)
-                                .heightIn(min = 50.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
                         ) {
-                            Text("إغلاق")
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = FormatAndJson.formatPriceYr(item.price),
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
+                                color = BrandEmerald
+                            )
                         }
-                        Button(
-                            onClick = {
-                                onAddDish(item)
-                                onDismiss()
-                            },
-                            enabled = item.isAvailable,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+
+                        // Metadata pills
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                color = if (item.isAvailable) BrandEmeraldSoft else Color(0xFFFEE2E2),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = if (item.isAvailable) BrandEmerald else StatusDanger,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = if (item.isAvailable) "متوفر الآن" else "غير متوفر",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (item.isAvailable) BrandEmerald else StatusDanger
+                                    )
+                                }
+                            }
+                            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Schedule,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "تحضير 15-25 د",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = descText,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 24.sp
+                        )
+
+                        if (item.tags.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item.tags.take(4).forEach { tag ->
+                                    Surface(
+                                        color = BrandOrangeSoft,
+                                        shape = RoundedCornerShape(50)
+                                    ) {
+                                        Text(
+                                            text = tag,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = BrandOrangeDark,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (suggestedDrink != null && suggestedDrink.id != item.id) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "أكمل وجبتك بمشروب مناسب",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        DishImage(
+                                            imagePath = suggestedDrink.imageUri,
+                                            category = suggestedDrink.category,
+                                            contentDescription = suggestedDrink.name,
+                                            dishName = suggestedDrink.name,
+                                            modifier = Modifier
+                                                .size(54.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column {
+                                            Text(
+                                                text = suggestedDrink.name,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = FormatAndJson.formatPriceYr(suggestedDrink.price),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = BrandEmerald
+                                            )
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onAddDish(suggestedDrink) },
+                                        shape = RoundedCornerShape(50),
+                                        border = BorderStroke(1.dp, BrandOrange),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = null,
+                                            tint = BrandOrange,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "أضف",
+                                            color = BrandOrange,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Sticky pure white bottom action bar with quantity stepper + emerald Add CTA
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 12.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                ) {
+                    Column {
+                        Box(
                             modifier = Modifier
-                                .weight(0.6f)
-                                .heightIn(min = 50.dp)
-                                .testTag("dialog_add_to_cart")
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(MaterialTheme.colorScheme.outline)
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
-                            Icon(Icons.Rounded.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (item.isAvailable) "أضف للسلة" else "غير متوفر")
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                ) {
+                                    IconButton(
+                                        onClick = { if (quantity > 1) quantity-- },
+                                        enabled = quantity > 1,
+                                        modifier = Modifier.testTag("detail_qty_dec")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Remove,
+                                            contentDescription = "تقليل الكمية",
+                                            tint = if (quantity > 1) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(
+                                        text = "$quantity",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Black,
+                                        modifier = Modifier.padding(horizontal = 6.dp)
+                                    )
+                                    IconButton(
+                                        onClick = { quantity++ },
+                                        modifier = Modifier.testTag("detail_qty_inc")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = "زيادة الكمية",
+                                            tint = BrandOrange
+                                        )
+                                    }
+                                }
+                            }
+
+                            Button(
+                                onClick = {
+                                    repeat(quantity) { onAddDish(item) }
+                                    onDismiss()
+                                },
+                                enabled = item.isAvailable,
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = BrandEmerald,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 52.dp)
+                                    .testTag("dialog_add_to_cart")
+                            ) {
+                                Text(
+                                    text = if (item.isAvailable) {
+                                        "أضف للسلة • ${FormatAndJson.formatPriceYr(item.price * quantity)}"
+                                    } else "غير متوفر حالياً",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }

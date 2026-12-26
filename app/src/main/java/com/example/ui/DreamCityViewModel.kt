@@ -121,6 +121,10 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         .map { lines -> lines.sumOf { it.quantity } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    val cartQuantities: StateFlow<Map<Int, Int>> = cartLines
+        .map { lines -> lines.associate { it.menuItem.id to it.quantity } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     val cartSubtotal: StateFlow<Int> = cartLines
         .map { lines -> lines.sumOf { it.lineTotal } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
@@ -156,7 +160,7 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
 
     val themeMode: StateFlow<ThemeMode> = settings
         .map { ThemeMode.fromKey(it.themeMode) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.NIGHT)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.DAY)
 
     val offers: StateFlow<List<OfferItem>> = settings
         .map { FormatAndJson.parseOffers(it.offersJson) }
@@ -215,11 +219,28 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
 
     private var notifSeq = 2000
 
+    private val uiPrefs = application.getSharedPreferences("dream_city_customer_profile", Context.MODE_PRIVATE)
+    private val _onboardingCompleted = MutableStateFlow(uiPrefs.getBoolean("onboarding_completed", false))
+    val onboardingCompleted: StateFlow<Boolean> = _onboardingCompleted.asStateFlow()
+
     init {
         AlertNotifier.ensureChannels(application)
         viewModelScope.launch {
             repo.seedIfNeeded(application)
+            // One-time migration for existing installs so users immediately see the approved white + emerald + orange design
+            if (!uiPrefs.getBoolean("v15_white_emerald_migrated", false)) {
+                val cur = db.settingsDao().getSettings()
+                if (cur != null && cur.themeMode != "day") {
+                    repo.updateSettings(cur.copy(themeMode = "day"))
+                }
+                uiPrefs.edit().putBoolean("v15_white_emerald_migrated", true).apply()
+            }
         }
+    }
+
+    fun completeOnboarding() {
+        uiPrefs.edit().putBoolean("onboarding_completed", true).apply()
+        _onboardingCompleted.value = true
     }
 
     fun dismissSplash() {
@@ -306,6 +327,24 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             repo.addBatchToCart(lines)
             _toastMessage.emit("تمت إضافة الوجبة المقترحة إلى السلة")
+        }
+    }
+
+    fun reorderFromOrder(order: OrderEntity) {
+        viewModelScope.launch {
+            val parsed = FormatAndJson.parseOrderItems(order.itemsJson)
+            val byName = menuItems.value.associateBy { it.name.trim().lowercase() }
+            val matched = parsed.mapNotNull { line ->
+                val found = byName[line.name.trim().lowercase()]
+                    ?: menuItems.value.firstOrNull { it.name.contains(line.name.trim(), ignoreCase = true) }
+                if (found != null && found.isAvailable) found.id to line.quantity.coerceAtLeast(1) else null
+            }
+            if (matched.isNotEmpty()) {
+                repo.addBatchToCart(matched)
+                _toastMessage.emit("تمت إعادة إضافة ${matched.size} أصناف إلى السلة")
+            } else {
+                _toastMessage.emit("تعذر العثور على الأصناف المتوفرة حالياً لهذا الطلب")
+            }
         }
     }
 
