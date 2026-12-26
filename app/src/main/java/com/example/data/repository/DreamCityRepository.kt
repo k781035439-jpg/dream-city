@@ -2,8 +2,10 @@ package com.example.data.repository
 
 import android.content.Context
 import com.example.data.cloud.CloudDriver
+import com.example.data.cloud.CloudMenuItem
 import com.example.data.cloud.CloudOrder
 import com.example.data.cloud.CloudOrderMessage
+import com.example.data.cloud.CloudRestaurantConfig
 import com.example.data.cloud.CloudTableMessage
 import com.example.data.cloud.cloudStageToLocalKey
 import com.example.data.cloud.stableCloudLongId
@@ -564,23 +566,76 @@ class DreamCityRepository(private val db: DreamCityDatabase) {
 
     suspend fun syncOffersFromCloud(offersJson: String, timeOffersJson: String) {
         val current = db.settingsDao().getSettings() ?: return
-        val cloudOffersCount = runCatching { org.json.JSONArray(offersJson).length() }.getOrDefault(0)
-        val localOffersCount = runCatching { org.json.JSONArray(current.offersJson).length() }.getOrDefault(0)
-        val cloudTimeCount = runCatching { org.json.JSONArray(timeOffersJson).length() }.getOrDefault(0)
-        val localTimeCount = runCatching { org.json.JSONArray(current.timeOffersJson).length() }.getOrDefault(0)
-
-        val nextOffers = when {
-            offersJson.isBlank() -> current.offersJson
-            cloudOffersCount <= 2 && localOffersCount > 2 -> current.offersJson
-            else -> offersJson
-        }
-        val nextTimeOffers = when {
-            timeOffersJson.isBlank() -> current.timeOffersJson
-            cloudTimeCount <= 4 && localTimeCount > 4 -> current.timeOffersJson
-            else -> timeOffersJson
-        }
+        val nextOffers = if (offersJson.isNotBlank()) offersJson else current.offersJson
+        val nextTimeOffers = if (timeOffersJson.isNotBlank()) timeOffersJson else current.timeOffersJson
         if (nextOffers != current.offersJson || nextTimeOffers != current.timeOffersJson) {
             db.settingsDao().upsert(current.copy(offersJson = nextOffers, timeOffersJson = nextTimeOffers))
+        }
+    }
+
+    suspend fun syncConfigFromCloud(cfg: CloudRestaurantConfig) {
+        val current = db.settingsDao().getSettings() ?: AppSettingsEntity()
+        val updated = current.copy(
+            restaurantName = cfg.restaurantName.ifBlank { current.restaurantName },
+            tagline = cfg.tagline.ifBlank { current.tagline },
+            whatsappNumber = cfg.whatsappNumber.ifBlank { current.whatsappNumber },
+            defaultDeliveryFee = cfg.deliveryFee.toInt().coerceAtLeast(0),
+            deliveryOnly = cfg.deliveryOnly,
+            deliveryEnabled = cfg.deliveryEnabled,
+            customerAppEnabled = cfg.customerAppEnabled,
+            customerClosedMessage = cfg.customerClosedMessage.ifBlank { current.customerClosedMessage },
+            staffAppEnabled = cfg.staffAppEnabled,
+            soundAlertsEnabled = cfg.soundAlertsEnabled,
+            offersJson = if (cfg.offersJson.isNotBlank()) cfg.offersJson else current.offersJson,
+            timeOffersJson = if (cfg.timeOffersJson.isNotBlank()) cfg.timeOffersJson else current.timeOffersJson
+        )
+        if (updated != current) {
+            db.settingsDao().upsert(updated)
+        }
+    }
+
+    suspend fun syncMenuItemsFromCloud(cloudItems: List<CloudMenuItem>) {
+        if (cloudItems.isEmpty()) return
+        val local = db.menuDao().getAll()
+        val localByName = local.associateBy { it.name.trim() }
+        for (c in cloudItems) {
+            val cleanName = c.name.trim()
+            if (cleanName.isEmpty()) continue
+            val existing = localByName[cleanName]
+            val cloudPrice = c.price.toInt().coerceAtLeast(0)
+            if (existing == null) {
+                db.menuDao().insert(
+                    MenuItemEntity(
+                        name = cleanName,
+                        price = cloudPrice,
+                        category = c.category.trim().ifBlank { "أخرى" },
+                        description = "",
+                        tagsCsv = "",
+                        isPopular = c.featured,
+                        imageUri = c.imageUrl.orEmpty(),
+                        isAvailable = c.available
+                    )
+                )
+            } else {
+                val nextCategory = c.category.trim().ifBlank { existing.category }
+                val nextImg = c.imageUrl?.takeIf { it.isNotBlank() } ?: existing.imageUri
+                if (existing.price != cloudPrice ||
+                    existing.category != nextCategory ||
+                    existing.isAvailable != c.available ||
+                    existing.isPopular != c.featured ||
+                    existing.imageUri != nextImg
+                ) {
+                    db.menuDao().update(
+                        existing.copy(
+                            price = cloudPrice,
+                            category = nextCategory,
+                            isAvailable = c.available,
+                            isPopular = c.featured,
+                            imageUri = nextImg
+                        )
+                    )
+                }
+            }
         }
     }
 

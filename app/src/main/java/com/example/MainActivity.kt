@@ -206,8 +206,19 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
             .collect { cfg ->
                 if (cfg != null) {
                     cloudConfig = cfg
-                    vm.syncOffersFromCloud(cfg.offersJson, cfg.timeOffersJson)
+                    vm.syncConfigFromCloud(cfg)
                 }
+            }
+    }
+
+    // Sync Admin menu edits, price changes, new items & availability live from Firestore
+    LaunchedEffect(cloudRepo) {
+        cloudRepo.observeMenuItems()
+            .catch { error ->
+                if (error is CancellationException && error.cause == null) throw error
+            }
+            .collect { cloudItems ->
+                vm.syncMenuItemsFromCloud(cloudItems)
             }
     }
 

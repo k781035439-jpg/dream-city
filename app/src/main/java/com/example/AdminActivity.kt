@@ -176,19 +176,70 @@ private fun AdminSignedInContent(
     val dailyReport by vm.dailyReport.collectAsStateWithLifecycle()
 
     var cloudConfig by remember { mutableStateOf<CloudRestaurantConfig?>(null) }
+    var cloudError by remember { mutableStateOf<String?>(null) }
     var accessRequests by remember { mutableStateOf<List<CloudStaffRequest>>(emptyList()) }
     var prevPendingCount by remember { mutableIntStateOf(0) }
     var currentTab by remember { mutableStateOf(AdminNavTab.CONTROL) }
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val adminEmail = remember(cloudRepo) { cloudRepo.currentEmail() }
     val pendingCount = remember(accessRequests) { accessRequests.count { it.status == "pending" } }
+
+    fun describeCloudError(err: Throwable, fallback: String): String {
+        val msg = err.localizedMessage.orEmpty()
+        return if (msg.contains("PERMISSION_DENIED", ignoreCase = true) || msg.contains("permission", ignoreCase = true)) {
+            "صلاحية المدير مرفوضة من الخادم. يرجى تسجيل الدخول بحساب الإدارة المعتمد (k781035439@gmail.com)."
+        } else {
+            msg.ifBlank { fallback }
+        }
+    }
+
+    fun buildConfigFromBase(
+        updated: com.example.data.local.AppSettingsEntity = settings,
+        webUrl: String = cloudConfig?.menuWebUrl ?: DEFAULT_WEB_MENU_URL,
+        offersOverride: String? = null,
+        timeOffersOverride: String? = null
+    ): CloudRestaurantConfig {
+        val base = cloudConfig
+        return CloudRestaurantConfig(
+            restaurantName = updated.restaurantName.ifBlank { base?.restaurantName ?: "مطاعم دريم سيتي" },
+            tagline = updated.tagline.ifBlank { base?.tagline ?: "طعم أصيل .. جودة عالية" },
+            whatsappNumber = updated.whatsappNumber.ifBlank { base?.whatsappNumber.orEmpty() },
+            deliveryFee = updated.defaultDeliveryFee.toLong(),
+            deliveryOnly = updated.deliveryOnly,
+            deliveryEnabled = updated.deliveryEnabled,
+            customerAppEnabled = updated.customerAppEnabled,
+            customerClosedMessage = updated.customerClosedMessage,
+            staffAppEnabled = updated.staffAppEnabled,
+            soundAlertsEnabled = updated.soundAlertsEnabled,
+            menuWebUrl = webUrl.ifBlank { base?.menuWebUrl ?: DEFAULT_WEB_MENU_URL },
+            offersJson = offersOverride ?: updated.offersJson.ifBlank { base?.offersJson.orEmpty() },
+            timeOffersJson = timeOffersOverride ?: updated.timeOffersJson.ifBlank { base?.timeOffersJson.orEmpty() }
+        )
+    }
 
     LaunchedEffect(cloudRepo) {
         cloudRepo.observeConfig()
             .catch { error ->
                 if (error is CancellationException && error.cause == null) throw error
+                cloudError = describeCloudError(error, "تعذر قراءة إعدادات المطعم من السحابة.")
             }
-            .collect { cfg -> if (cfg != null) cloudConfig = cfg }
+            .collect { cfg ->
+                if (cfg != null) {
+                    cloudConfig = cfg
+                    vm.syncConfigFromCloud(cfg)
+                }
+            }
+    }
+
+    LaunchedEffect(cloudRepo) {
+        cloudRepo.observeMenuItems()
+            .catch { error ->
+                if (error is CancellationException && error.cause == null) throw error
+            }
+            .collect { cloudItems ->
+                vm.syncMenuItemsFromCloud(cloudItems)
+            }
     }
 
     LaunchedEffect(cloudRepo) {
@@ -196,9 +247,12 @@ private fun AdminSignedInContent(
         cloudRepo.observeAllStaffRequests()
             .catch { error ->
                 if (error is CancellationException && error.cause == null) throw error
-                snackbarHostState.showSnackbar("تعذر تحميل طلبات الإذن: تأكد من الدخول بحساب الإدارة المعتمد.")
+                val friendly = describeCloudError(error, "تعذر تحميل طلبات الإذن: تأكد من الدخول بحساب الإدارة المعتمد.")
+                cloudError = friendly
+                snackbarHostState.showSnackbar(friendly)
             }
             .collect { list ->
+                cloudError = null
                 val newPending = list.count { it.status == "pending" }
                 if (initialRequestsLoaded && newPending > prevPendingCount) {
                     AlertNotifier.postNotification(
@@ -230,6 +284,8 @@ private fun AdminSignedInContent(
         cloudRepo.observeAllOrders()
             .catch { error ->
                 if (error is CancellationException && error.cause == null) throw error
+                val friendly = describeCloudError(error, "تعذر تحميل الطلبات السحابية.")
+                cloudError = friendly
             }
             .collect { cloudOrders ->
                 vm.syncCloudOrders(
@@ -318,30 +374,33 @@ private fun AdminSignedInContent(
                         settings = settings,
                         menuWebUrl = cloudConfig?.menuWebUrl ?: DEFAULT_WEB_MENU_URL,
                         accessRequests = accessRequests,
+                        adminEmail = adminEmail,
+                        cloudError = cloudError,
+                        menuItemsCount = menuItems.size,
+                        onSyncAllMenuToCloud = {
+                            scope.launch {
+                                val res = cloudRepo.batchUpsertCloudMenuItems(menuItems)
+                                res.onSuccess { count ->
+                                    cloudError = null
+                                    snackbarHostState.showSnackbar("تمت مزامنة $count صنف أونلاين لتطبيق الزبون بنجاح")
+                                }.onFailure { err ->
+                                    val friendly = describeCloudError(err, "تعذر مزامنة أصناف المنيو")
+                                    cloudError = friendly
+                                    snackbarHostState.showSnackbar(friendly)
+                                }
+                            }
+                        },
                         onSaveSettings = { updated, webUrl ->
                             vm.saveSettings(updated)
                             scope.launch {
-                                val res = cloudRepo.saveConfig(
-                                    CloudRestaurantConfig(
-                                        restaurantName = updated.restaurantName,
-                                        tagline = updated.tagline,
-                                        whatsappNumber = updated.whatsappNumber,
-                                        deliveryFee = updated.defaultDeliveryFee.toLong(),
-                                        deliveryOnly = updated.deliveryOnly,
-                                        deliveryEnabled = updated.deliveryEnabled,
-                                        customerAppEnabled = updated.customerAppEnabled,
-                                        customerClosedMessage = updated.customerClosedMessage,
-                                        staffAppEnabled = updated.staffAppEnabled,
-                                        soundAlertsEnabled = updated.soundAlertsEnabled,
-                                        menuWebUrl = webUrl,
-                                        offersJson = updated.offersJson,
-                                        timeOffersJson = updated.timeOffersJson
-                                    )
-                                )
+                                val res = cloudRepo.saveConfig(buildConfigFromBase(updated, webUrl))
                                 res.onSuccess {
-                                    snackbarHostState.showSnackbar("تم نشر التغييرات أونلاين لكل التطبيقات")
+                                    cloudError = null
+                                    snackbarHostState.showSnackbar("تم نشر التغييرات أونلاين لكل التطبيقات فوراً")
                                 }.onFailure { err ->
-                                    snackbarHostState.showSnackbar(err.localizedMessage ?: "تعذر الحفظ السحابي")
+                                    val friendly = describeCloudError(err, "تعذر الحفظ السحابي")
+                                    cloudError = friendly
+                                    snackbarHostState.showSnackbar(friendly)
                                 }
                             }
                         },
@@ -349,6 +408,7 @@ private fun AdminSignedInContent(
                             scope.launch {
                                 val res = cloudRepo.adminUpdateStaffStatus(uid, status, role)
                                 res.onSuccess {
+                                    cloudError = null
                                     val req = accessRequests.firstOrNull { it.uid == uid }
                                     val effectiveRole = role ?: req?.role
                                     if (status == "approved" && effectiveRole == "driver" && req != null) {
@@ -356,7 +416,9 @@ private fun AdminSignedInContent(
                                     }
                                     snackbarHostState.showSnackbar("تم تحديث صلاحية الموظف فوراً أونلاين")
                                 }.onFailure { err ->
-                                    snackbarHostState.showSnackbar(err.localizedMessage ?: "تعذر تحديث الصلاحية")
+                                    val friendly = describeCloudError(err, "تعذر تحديث الصلاحية")
+                                    cloudError = friendly
+                                    snackbarHostState.showSnackbar(friendly)
                                 }
                             }
                         },
@@ -364,6 +426,9 @@ private fun AdminSignedInContent(
                             scope.launch {
                                 cloudRepo.adminDeleteStaffRequest(uid)
                                     .onSuccess { snackbarHostState.showSnackbar("تم حذف سجل الموظف") }
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(describeCloudError(err, "تعذر حذف سجل الموظف"))
+                                    }
                             }
                         },
                         onSignOut = ::handleSignOut
@@ -377,60 +442,104 @@ private fun AdminSignedInContent(
                         orders = orders,
                         onBack = { currentTab = AdminNavTab.CONTROL },
                         onLogout = vm::logoutAdmin,
-                        onAddItem = vm::addMenuItem,
-                        onUpdateItem = vm::updateMenuItem,
-                        onDeleteItem = vm::deleteMenuItem,
-                        onRenameCategory = vm::renameCategory,
-                        onBulkAdjustPrices = vm::bulkAdjustPrices,
+                        onAddItem = { name, price, category, desc, tags, popular, img, available ->
+                            vm.addMenuItem(name, price, category, desc, tags, popular, img, available)
+                            scope.launch {
+                                val newItem = com.example.data.local.MenuItemEntity(
+                                    name = name.trim(),
+                                    price = price.coerceAtLeast(0),
+                                    category = category.trim().ifBlank { "أخرى" },
+                                    description = desc.trim(),
+                                    tagsCsv = tags.trim(),
+                                    isPopular = popular,
+                                    imageUri = img,
+                                    isAvailable = available
+                                )
+                                cloudRepo.upsertCloudMenuItem(newItem)
+                                    .onSuccess { snackbarHostState.showSnackbar("تم نشر الصنف الجديد لتطبيق الزبون") }
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(describeCloudError(err, "تم الحفظ محلياً فقط - تعذرت المزامنة"))
+                                    }
+                            }
+                        },
+                        onUpdateItem = { updatedItem ->
+                            val previousName = menuItems.firstOrNull { it.id == updatedItem.id }?.name
+                            vm.updateMenuItem(updatedItem)
+                            scope.launch {
+                                cloudRepo.upsertCloudMenuItem(updatedItem, previousName = previousName)
+                                    .onSuccess { snackbarHostState.showSnackbar("تم تحديث الصنف أونلاين لتطبيق الزبون") }
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(describeCloudError(err, "تعذر تحديث الصنف سحابياً"))
+                                    }
+                            }
+                        },
+                        onDeleteItem = { item ->
+                            vm.deleteMenuItem(item)
+                            scope.launch {
+                                cloudRepo.deleteCloudMenuItem(item.name)
+                                    .onSuccess { snackbarHostState.showSnackbar("تم حذف الصنف من السحابة") }
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(describeCloudError(err, "تعذر حذف الصنف سحابياً"))
+                                    }
+                            }
+                        },
+                        onRenameCategory = { oldName, newName ->
+                            vm.renameCategory(oldName, newName)
+                            scope.launch {
+                                val renamed = menuItems.filter { it.category == oldName }.map { it.copy(category = newName.trim()) }
+                                cloudRepo.batchUpsertCloudMenuItems(renamed)
+                                    .onSuccess { snackbarHostState.showSnackbar("تم تحديث اسم القسم أونلاين") }
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(describeCloudError(err, "تعذرت مزامنة القسم"))
+                                    }
+                            }
+                        },
+                        onBulkAdjustPrices = { pct ->
+                            vm.bulkAdjustPrices(pct)
+                            scope.launch {
+                                val factor = 1.0 + (pct / 100.0)
+                                val adjusted = menuItems.map { item ->
+                                    val newPrice = (kotlin.math.round(item.price * factor / 50.0) * 50.0).toInt().coerceAtLeast(0)
+                                    item.copy(price = newPrice)
+                                }
+                                cloudRepo.batchUpsertCloudMenuItems(adjusted)
+                                    .onSuccess { snackbarHostState.showSnackbar("تم نشر الأسعار الجديدة لكل التطبيقات") }
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(describeCloudError(err, "تعذر نشر الأسعار سحابياً"))
+                                    }
+                            }
+                        },
                         onSaveOffers = { newOffers ->
                             vm.saveOffers(newOffers)
                             val serialized = com.example.util.FormatAndJson.serializeOffers(newOffers)
                             scope.launch {
-                                cloudRepo.saveConfig(
-                                    CloudRestaurantConfig(
-                                        restaurantName = settings.restaurantName,
-                                        tagline = settings.tagline,
-                                        whatsappNumber = settings.whatsappNumber,
-                                        deliveryFee = settings.defaultDeliveryFee.toLong(),
-                                        deliveryOnly = settings.deliveryOnly,
-                                        deliveryEnabled = settings.deliveryEnabled,
-                                        customerAppEnabled = settings.customerAppEnabled,
-                                        customerClosedMessage = settings.customerClosedMessage,
-                                        staffAppEnabled = settings.staffAppEnabled,
-                                        soundAlertsEnabled = settings.soundAlertsEnabled,
-                                        menuWebUrl = cloudConfig?.menuWebUrl ?: DEFAULT_WEB_MENU_URL,
-                                        offersJson = serialized,
-                                        timeOffersJson = settings.timeOffersJson
-                                    )
-                                )
+                                cloudRepo.saveConfig(buildConfigFromBase(offersOverride = serialized))
+                                    .onSuccess { snackbarHostState.showSnackbar("تم نشر العروض أونلاين لتطبيق الزبون") }
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(describeCloudError(err, "تعذر نشر العروض سحابياً"))
+                                    }
                             }
                         },
                         onSaveTimeOffers = { newTimeOffers ->
                             vm.saveTimeOffers(newTimeOffers)
                             val serialized = com.example.util.FormatAndJson.serializeTimeOffers(newTimeOffers)
                             scope.launch {
-                                cloudRepo.saveConfig(
-                                    CloudRestaurantConfig(
-                                        restaurantName = settings.restaurantName,
-                                        tagline = settings.tagline,
-                                        whatsappNumber = settings.whatsappNumber,
-                                        deliveryFee = settings.defaultDeliveryFee.toLong(),
-                                        deliveryOnly = settings.deliveryOnly,
-                                        deliveryEnabled = settings.deliveryEnabled,
-                                        customerAppEnabled = settings.customerAppEnabled,
-                                        customerClosedMessage = settings.customerClosedMessage,
-                                        staffAppEnabled = settings.staffAppEnabled,
-                                        soundAlertsEnabled = settings.soundAlertsEnabled,
-                                        menuWebUrl = cloudConfig?.menuWebUrl ?: DEFAULT_WEB_MENU_URL,
-                                        offersJson = settings.offersJson,
-                                        timeOffersJson = serialized
-                                    )
-                                )
+                                cloudRepo.saveConfig(buildConfigFromBase(timeOffersOverride = serialized))
+                                    .onSuccess { snackbarHostState.showSnackbar("تم نشر عروض الوقت أونلاين لتطبيق الزبون") }
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(describeCloudError(err, "تعذر نشر عروض الوقت سحابياً"))
+                                    }
                             }
                         },
                         onDeleteOrder = { oid ->
                             vm.deleteOrder(oid)
-                            scope.launch { cloudRepo.deleteCloudOrder(oid) }
+                            scope.launch {
+                                cloudRepo.deleteCloudOrder(oid)
+                                    .onSuccess { snackbarHostState.showSnackbar("تم حذف الطلب من السحابة") }
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(describeCloudError(err, "تعذر حذف الطلب سحابياً"))
+                                    }
+                            }
                         },
                         onClearClosedOrders = vm::clearClosedOrders
                     )
@@ -449,25 +558,21 @@ private fun AdminSignedInContent(
                         onSaveSettings = { updated ->
                             vm.saveSettings(updated)
                             scope.launch {
-                                cloudRepo.saveConfig(
-                                    CloudRestaurantConfig(
-                                        restaurantName = updated.restaurantName,
-                                        tagline = updated.tagline,
-                                        whatsappNumber = updated.whatsappNumber,
-                                        deliveryFee = updated.defaultDeliveryFee.toLong(),
-                                        deliveryOnly = updated.deliveryOnly,
-                                        deliveryEnabled = updated.deliveryEnabled,
-                                        customerAppEnabled = updated.customerAppEnabled,
-                                        customerClosedMessage = updated.customerClosedMessage,
-                                        staffAppEnabled = updated.staffAppEnabled,
-                                        soundAlertsEnabled = updated.soundAlertsEnabled,
-                                        menuWebUrl = cloudConfig?.menuWebUrl ?: DEFAULT_WEB_MENU_URL,
-                                        offersJson = updated.offersJson,
-                                        timeOffersJson = updated.timeOffersJson
-                                    )
-                                )
+                                cloudRepo.saveConfig(buildConfigFromBase(updated))
+                                    .onSuccess {
+                                        cloudError = null
+                                        snackbarHostState.showSnackbar("تم حفظ ونشر الإعدادات أونلاين لكل التطبيقات")
+                                    }
+                                    .onFailure { err ->
+                                        val friendly = describeCloudError(err, "تعذر نشر الإعدادات سحابياً")
+                                        cloudError = friendly
+                                        snackbarHostState.showSnackbar(friendly)
+                                    }
                                 if (updated.recoveryEmail.isNotBlank()) {
                                     cloudRepo.savePrivateRecoveryEmail(updated.recoveryEmail)
+                                        .onFailure { err ->
+                                            snackbarHostState.showSnackbar(describeCloudError(err, "تعذر حفظ بريد الاستعادة"))
+                                        }
                                 }
                             }
                         },
@@ -478,7 +583,7 @@ private fun AdminSignedInContent(
                                 res.onSuccess {
                                     snackbarHostState.showSnackbar("تم نشر السائق أونلاين للمحاسب والزبون")
                                 }.onFailure { err ->
-                                    snackbarHostState.showSnackbar(err.localizedMessage ?: "تعذر مزامنة السائق")
+                                    snackbarHostState.showSnackbar(describeCloudError(err, "تعذر مزامنة السائق"))
                                 }
                             }
                         },
@@ -486,6 +591,10 @@ private fun AdminSignedInContent(
                             vm.deleteDriver(drv)
                             scope.launch {
                                 cloudRepo.deleteCloudDriver(drv.name)
+                                    .onSuccess { snackbarHostState.showSnackbar("تم حذف السائق من السحابة") }
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(describeCloudError(err, "تعذر حذف السائق سحابياً"))
+                                    }
                             }
                         }
                     )

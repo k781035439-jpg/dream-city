@@ -2,6 +2,7 @@ package com.example.data.cloud
 
 import android.content.Context
 import com.example.R
+import com.example.data.local.MenuItemEntity
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -691,6 +692,129 @@ class CloudSyncRepository(private val db: FirebaseFirestore) {
             Result.failure(e)
         }
     }
+
+    // ---- 5. Cloud Menu Catalog (Admin pushes live price/item/availability changes to Customer & Staff) ----
+    private fun menuItemDocId(name: String): String {
+        val normalized = name.trim().lowercase()
+        val hash = normalized.hashCode().toUInt().toString(16)
+        return "mi_$hash"
+    }
+
+    fun observeMenuItems(): Flow<List<CloudMenuItem>> = flow {
+        val uid = requireUserId()
+        val path = "menuItems"
+        emitAll(
+            db.collection("menuItems")
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(
+                        CloudMenuItem::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).filter { it.name.isNotBlank() }
+                }
+                .catch { error ->
+                    val fsError = unwrapFirestoreError(error)
+                    if (fsError == null && error is CancellationException) throw error
+                    if (auth.currentUser?.uid == uid) {
+                        handleFirestoreError(fsError ?: error, OperationType.LIST, path)
+                    }
+                    throw error
+                }
+        )
+    }
+
+    suspend fun upsertCloudMenuItem(
+        item: MenuItemEntity,
+        previousName: String? = null
+    ): Result<Unit> {
+        val cleanName = item.name.trim().take(120)
+        if (cleanName.isEmpty()) return Result.failure(IllegalArgumentException("اسم الصنف مطلوب"))
+        val docId = menuItemDocId(cleanName)
+        val path = "menuItems/$docId"
+        return try {
+            requireUserId()
+            if (!previousName.isNullOrBlank() && previousName.trim() != cleanName) {
+                val oldId = menuItemDocId(previousName)
+                if (oldId != docId) {
+                    runCatching { db.collection("menuItems").document(oldId).delete().await() }
+                }
+            }
+            val payload = mutableMapOf<String, Any>(
+                "name" to cleanName,
+                "price" to item.price.coerceIn(0, 5_000_000).toLong(),
+                "category" to item.category.trim().ifBlank { "أخرى" }.take(80),
+                "available" to item.isAvailable,
+                "featured" to item.isPopular,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            val remoteImg = item.imageUri.trim()
+            if (remoteImg.startsWith("http://") || remoteImg.startsWith("https://")) {
+                payload["imageUrl"] = remoteImg.take(500)
+            }
+            db.collection("menuItems").document(docId).set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteCloudMenuItem(name: String): Result<Unit> {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return Result.success(Unit)
+        val docId = menuItemDocId(cleanName)
+        val path = "menuItems/$docId"
+        return try {
+            requireUserId()
+            db.collection("menuItems").document(docId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun batchUpsertCloudMenuItems(items: List<MenuItemEntity>): Result<Int> {
+        val path = "menuItems"
+        return try {
+            requireUserId()
+            val clean = items.filter { it.name.isNotBlank() }
+            if (clean.isEmpty()) return Result.success(0)
+            clean.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { item ->
+                    val cleanName = item.name.trim().take(120)
+                    val docRef = db.collection("menuItems").document(menuItemDocId(cleanName))
+                    val payload = mutableMapOf<String, Any>(
+                        "name" to cleanName,
+                        "price" to item.price.coerceIn(0, 5_000_000).toLong(),
+                        "category" to item.category.trim().ifBlank { "أخرى" }.take(80),
+                        "available" to item.isAvailable,
+                        "featured" to item.isPopular,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                    val remoteImg = item.imageUri.trim()
+                    if (remoteImg.startsWith("http://") || remoteImg.startsWith("https://")) {
+                        payload["imageUrl"] = remoteImg.take(500)
+                    }
+                    batch.set(docRef, payload)
+                }
+                batch.commit().await()
+            }
+            Result.success(clean.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    fun isCurrentEmailVerified(): Boolean = auth.currentUser?.isEmailVerified == true
 
     private fun unwrapFirestoreError(error: Throwable): FirebaseFirestoreException? {
         return generateSequence(error) { it.cause }

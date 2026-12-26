@@ -8,8 +8,10 @@ import android.location.LocationManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.cloud.CloudDriver
+import com.example.data.cloud.CloudMenuItem
 import com.example.data.cloud.CloudOrder
 import com.example.data.cloud.CloudOrderMessage
+import com.example.data.cloud.CloudRestaurantConfig
 import com.example.data.cloud.CloudTableMessage
 import com.example.data.cloud.stableCloudLongId
 import com.example.data.local.AppSettingsEntity
@@ -719,6 +721,18 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
     fun syncOffersFromCloud(offersJson: String, timeOffersJson: String) {
         viewModelScope.launch {
             repo.syncOffersFromCloud(offersJson, timeOffersJson)
+        }
+    }
+
+    fun syncConfigFromCloud(cfg: CloudRestaurantConfig) {
+        viewModelScope.launch {
+            repo.syncConfigFromCloud(cfg)
+        }
+    }
+
+    fun syncMenuItemsFromCloud(cloudItems: List<CloudMenuItem>) {
+        viewModelScope.launch {
+            repo.syncMenuItemsFromCloud(cloudItems)
         }
     }
 

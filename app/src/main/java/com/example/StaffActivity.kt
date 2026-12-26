@@ -161,7 +161,12 @@ private fun StaffSignedInContent(
             .catch { error ->
                 if (error is CancellationException && error.cause == null) throw error
             }
-            .collect { cfg -> if (cfg != null) cloudConfig = cfg }
+            .collect { cfg ->
+                if (cfg != null) {
+                    cloudConfig = cfg
+                    vm.syncConfigFromCloud(cfg)
+                }
+            }
     }
 
     LaunchedEffect(cloudRepo) {
@@ -349,7 +354,9 @@ private fun StaffSignedInContent(
                                     newStage = localStageKeyToCloud(stage.key),
                                     driverUid = cloudRepo.currentUid(),
                                     driverName = myRequest!!.staffName
-                                )
+                                ).onFailure { err ->
+                                    snackbarHostState.showSnackbar(err.localizedMessage ?: "تعذر تحديث حالة الطلب أونلاين")
+                                }
                             }
                         },
                         onConfirmDelivery = { oid, collected ->
@@ -360,7 +367,9 @@ private fun StaffSignedInContent(
                                     newStage = "delivered",
                                     driverUid = cloudRepo.currentUid(),
                                     driverName = myRequest!!.staffName
-                                )
+                                ).onFailure { err ->
+                                    snackbarHostState.showSnackbar(err.localizedMessage ?: "تعذر تأكيد التسليم أونلاين")
+                                }
                             }
                         },
                         onSendMessage = { oid, ch, txt ->
@@ -369,6 +378,9 @@ private fun StaffSignedInContent(
                             vm.sendOrderMessage(oid, "driver", ch, txt, stableCloudLongId(docId), driverName)
                             scope.launch {
                                 cloudRepo.sendCloudOrderMessage(oid, "driver", ch, txt, docId, driverName)
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(err.localizedMessage ?: "تعذر إرسال الرسالة أونلاين")
+                                    }
                             }
                         }
                     )
@@ -383,7 +395,12 @@ private fun StaffSignedInContent(
                         onTestSound = vm::testAlertSound,
                         onUpdateStage = { oid, stage ->
                             vm.updateOrderStage(oid, stage)
-                            scope.launch { cloudRepo.updateCloudOrderStage(oid, localStageKeyToCloud(stage.key)) }
+                            scope.launch {
+                                cloudRepo.updateCloudOrderStage(oid, localStageKeyToCloud(stage.key))
+                                    .onFailure { err ->
+                                        snackbarHostState.showSnackbar(err.localizedMessage ?: "تعذر تحديث حالة الطلب أونلاين")
+                                    }
+                            }
                         },
                         onClearClosed = vm::clearClosedOrders,
                         onReplyMessage = { msg, reply ->

@@ -19,6 +19,9 @@ interface MenuDao {
     @Query("SELECT name FROM menu_items")
     suspend fun getAllNames(): List<String>
 
+    @Query("SELECT * FROM menu_items ORDER BY id ASC")
+    suspend fun getAll(): List<MenuItemEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<MenuItemEntity>)
 

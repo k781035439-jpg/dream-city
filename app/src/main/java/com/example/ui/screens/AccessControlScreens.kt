@@ -336,7 +336,11 @@ fun AdminControlHubScreen(
     onSaveSettings: (AppSettingsEntity, String) -> Unit,
     onUpdateStaffStatus: (uid: String, newStatus: String, newRole: String?) -> Unit,
     onDeleteStaffRequest: (uid: String) -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    adminEmail: String = "",
+    cloudError: String? = null,
+    menuItemsCount: Int = 0,
+    onSyncAllMenuToCloud: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var customerEnabled by remember(settings.customerAppEnabled) { mutableStateOf(settings.customerAppEnabled) }
@@ -374,12 +378,82 @@ fun AdminControlHubScreen(
             }
         }
 
+        // Admin Cloud Account & Permission Status Banner
+        if (adminEmail.isNotBlank() || cloudError != null) {
+            item {
+                val hasError = cloudError != null
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.2.dp, if (hasError) StatusDanger else StatusSuccess.copy(alpha = 0.7f)),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (hasError) StatusDanger.copy(alpha = 0.12f) else StatusSuccess.copy(alpha = 0.10f)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (hasError) "تنبيه: صلاحية التحكم السحابي غير مفعّلة" else "التحكم السحابي متصل ونشط",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (hasError) StatusDanger else StatusSuccess
+                                )
+                                if (adminEmail.isNotBlank()) {
+                                    Text(
+                                        text = "الحساب الحالي: $adminEmail",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            if (hasError) {
+                                OutlinedButton(
+                                    onClick = onSignOut,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("تبديل الحساب", color = StatusDanger)
+                                }
+                            }
+                        }
+                        if (!cloudError.isNullOrBlank()) {
+                            Text(
+                                text = cloudError,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // KPI Summary
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 KpiMiniCard("طلبات إذن", "${pending.size}", StatusWarning, Modifier.weight(1f))
-                KpiMiniCard("موظفون نشطون", "${accessRequests.count { it.status == "approved" }}", StatusSuccess, Modifier.weight(1f))
-                KpiMiniCard("تطبيق الزبون", if (settings.customerAppEnabled) "مفتوح" else "مغلق", if (settings.customerAppEnabled) StatusSuccess else StatusDanger, Modifier.weight(1f))
+                KpiMiniCard("تطبيق العمليات", if (staffEnabled) "مفتوح" else "مغلق", if (staffEnabled) StatusSuccess else StatusDanger, Modifier.weight(1f))
+                KpiMiniCard("تطبيق الزبون", if (customerEnabled) "مفتوح" else "مغلق", if (customerEnabled) StatusSuccess else StatusDanger, Modifier.weight(1f))
+            }
+        }
+
+        if (onSyncAllMenuToCloud != null && menuItemsCount > 0) {
+            item {
+                OutlinedButton(
+                    onClick = onSyncAllMenuToCloud,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sync_all_menu_cloud_button")
+                ) {
+                    Icon(Icons.Rounded.CloudDone, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("مزامنة كل أصناف المنيو ($menuItemsCount) إلى تطبيق الزبون")
+                }
             }
         }
 

@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,7 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Share
@@ -46,13 +50,16 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -71,12 +78,15 @@ import com.example.ui.components.DreamCityLogoBadge
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.SaduBandDivider
 import com.example.ui.components.SaduCarpetBackground
+import com.example.ui.components.SaduCarpetRollTransition
 import com.example.ui.components.SaduCategoryStripBar
 import com.example.ui.components.SaduPalette
 import com.example.ui.components.SofraDishSpotlightDialog
 import com.example.ui.components.SofraPlateItem
+import com.example.ui.components.dishFoodDrawableRes
 import com.example.util.ExternalIntents
 import com.example.util.FormatAndJson
+import kotlinx.coroutines.delay
 
 private const val SECTION_ALL = "السفرة كاملة"
 private const val SECTION_POPULAR_STEWS = "الشعبيات والإيدام"
@@ -132,14 +142,36 @@ fun HomeScreen(
     var selectedSection by remember { mutableStateOf(SECTION_ALL) }
     var searchExpanded by remember { mutableStateOf(false) }
     var spotlightDish by remember { mutableStateOf<MenuItemEntity?>(null) }
+    var carpetAnimTrigger by remember { mutableIntStateOf(1) }
+
+    // Tactile bounce on top saffron cart pill whenever cart count changes
+    var cartBouncing by remember { mutableStateOf(false) }
+    LaunchedEffect(cartCount) {
+        if (cartCount > 0) {
+            cartBouncing = true
+            delay(360)
+            cartBouncing = false
+        }
+    }
+    val cartPillScale by animateFloatAsState(
+        targetValue = if (cartBouncing) 1.14f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "home_cart_pill_bounce"
+    )
 
     val grouped = remember(sourceItems) { buildSofraGroups(sourceItems) }
     val isFiltering = searchQuery.isNotBlank() || selectedTag != "الكل"
+    val scrollState = rememberScrollState()
+
+    // Scroll to top cleanly when switching sections
+    LaunchedEffect(selectedSection, carpetAnimTrigger) {
+        scrollState.scrollTo(0)
+    }
 
     SaduCarpetBackground(themeMode = themeMode) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Top Bar floating cleanly on the crimson Sadu table (mirrors video header)
+                // Top Bar floating cleanly on the crimson Sadu table
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -154,7 +186,6 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // RTL start (Right): Saffron Brand Title + Logo Emblem
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f)
@@ -180,11 +211,25 @@ fun HomeScreen(
                         }
                     }
 
-                    // RTL end (Left): Search toggle + Saffron "طلبك" Cart Pill
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        IconButton(
+                            onClick = { carpetAnimTrigger++ },
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color(0x66220906))
+                                .testTag("sofra_replay_roll")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Replay,
+                                contentDescription = "إعادة فرد السفرة",
+                                tint = SaduPalette.SaffronGold,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+
                         IconButton(
                             onClick = { searchExpanded = !searchExpanded },
                             modifier = Modifier
@@ -196,7 +241,7 @@ fun HomeScreen(
                                 imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
                                 contentDescription = "بحث في السفرة",
                                 tint = SaduPalette.SaffronGold,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
@@ -205,6 +250,7 @@ fun HomeScreen(
                             color = SaduPalette.SaffronGold,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
+                                .scale(cartPillScale)
                                 .heightIn(min = 48.dp)
                                 .testTag("sofra_cart_pill")
                         ) {
@@ -232,7 +278,7 @@ fun HomeScreen(
                     }
                 }
 
-                // Expandable sleek search & quick utility row (keeps the Sofra clean like the video!)
+                // Expandable sleek search & quick utility row
                 AnimatedVisibility(
                     visible = searchExpanded || isFiltering,
                     enter = expandVertically() + fadeIn(),
@@ -325,14 +371,16 @@ fun HomeScreen(
                 ) {
                     val isWide = maxWidth >= 600.dp
                     val heroPlateSize = if (isWide) 172.dp else 138.dp
+                    val gridPlateSize = if (isWide) 122.dp else ((maxWidth - 68.dp) / 3f).coerceIn(82.dp, 114.dp)
                     val medPlateSize = if (isWide) 118.dp else 94.dp
                     val smallPlateSize = if (isWide) 92.dp else 78.dp
+                    val animKey = "${selectedSection}_$carpetAnimTrigger"
 
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = 86.dp)
+                            .verticalScroll(scrollState)
+                            .padding(bottom = 116.dp)
                     ) {
                         when {
                             isFiltering -> {
@@ -359,16 +407,18 @@ fun HomeScreen(
                                     )
                                 } else {
                                     FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                         verticalArrangement = Arrangement.spacedBy(14.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 10.dp)
+                                            .padding(horizontal = 8.dp)
                                     ) {
-                                        filteredItems.take(60).forEach { dish ->
+                                        filteredItems.take(60).forEachIndexed { idx, dish ->
                                             SofraPlateItem(
                                                 dish = dish,
-                                                plateSize = medPlateSize,
+                                                plateSize = gridPlateSize,
+                                                entranceIndex = idx,
+                                                animKey = "search_$searchQuery",
                                                 onClick = { spotlightDish = dish }
                                             )
                                         }
@@ -414,7 +464,7 @@ fun HomeScreen(
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                         ) {
                                             Text(
-                                                text = "عرض الكل (${sectionItems.size})",
+                                                text = "قائمة الكل (${sectionItems.size})",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = SaduPalette.CreamIvory
@@ -423,18 +473,22 @@ fun HomeScreen(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(14.dp))
+
+                                // Perfectly uniform 3-column aligned grid (fixes skewed top row!)
                                 FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                                     verticalArrangement = Arrangement.spacedBy(16.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 8.dp)
+                                        .padding(horizontal = 6.dp)
                                 ) {
                                     sectionItems.forEachIndexed { idx, dish ->
                                         SofraPlateItem(
                                             dish = dish,
-                                            plateSize = if (idx == 0) heroPlateSize * 0.85f else medPlateSize,
-                                            isHero = idx == 0,
+                                            plateSize = gridPlateSize,
+                                            isHero = false,
+                                            entranceIndex = idx,
+                                            animKey = animKey,
                                             onClick = { spotlightDish = dish }
                                         )
                                     }
@@ -444,23 +498,27 @@ fun HomeScreen(
                             }
 
                             else -> {
-                                // === FULL ICONIC SADU SOFRA SPREAD (matching the video!) ===
+                                // === FULL ANIMATED SADU SOFRA SPREAD (matching the video!) ===
 
-                                // ROW 1: Small traditional bowls row ("الشعبيات والإيدام")
                                 val stews = grouped[SECTION_POPULAR_STEWS].orEmpty()
                                 if (stews.isNotEmpty()) {
                                     SofraSectionCaption(
                                         title = SECTION_POPULAR_STEWS,
-                                        onSeeAll = { selectedSection = SECTION_POPULAR_STEWS }
+                                        onSeeAll = {
+                                            selectedSection = SECTION_POPULAR_STEWS
+                                            carpetAnimTrigger++
+                                        }
                                     )
                                     LazyRow(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        items(stews.take(12), key = { "stew_${it.id}" }) { dish ->
+                                        itemsIndexed(stews.take(12), key = { _, it -> "stew_${it.id}" }) { idx, dish ->
                                             SofraPlateItem(
                                                 dish = dish,
                                                 plateSize = smallPlateSize,
+                                                entranceIndex = idx,
+                                                animKey = animKey,
                                                 onClick = { spotlightDish = dish }
                                             )
                                         }
@@ -468,11 +526,9 @@ fun HomeScreen(
                                     Spacer(modifier = Modifier.height(6.dp))
                                 }
 
-                                // Upper Geometric Sadu Woven Ribbon
                                 SaduBandDivider(height = 26.dp)
                                 Spacer(modifier = Modifier.height(10.dp))
 
-                                // ROW 2: HERO CENTER FEAST + FLANKING ROYAL MEAT PLATTERS
                                 val meats = grouped[SECTION_MEATS].orEmpty()
                                 if (meats.isNotEmpty()) {
                                     val heroDish = remember(meats) {
@@ -484,47 +540,54 @@ fun HomeScreen(
                                         meats.filter { it.id != heroDish.id }
                                     }
 
-                                    // Center Showcase Row (Right plate - HERO BIG BRASS PLATE - Left plate)
+                                    // Center Showcase Row (Right plate - HERO BREATHING BRASS PLATE - Left plate)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 6.dp),
+                                            .padding(horizontal = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceEvenly
                                     ) {
                                         sideMeats.getOrNull(0)?.let { rightDish ->
                                             SofraPlateItem(
                                                 dish = rightDish,
-                                                plateSize = medPlateSize,
+                                                plateSize = medPlateSize * 0.94f,
+                                                entranceIndex = 1,
+                                                animKey = animKey,
                                                 onClick = { spotlightDish = rightDish }
                                             )
                                         }
                                         SofraPlateItem(
                                             dish = heroDish,
-                                            plateSize = heroPlateSize,
+                                            plateSize = heroPlateSize * 0.94f,
                                             isHero = true,
+                                            entranceIndex = 0,
+                                            animKey = animKey,
                                             onClick = { spotlightDish = heroDish }
                                         )
                                         sideMeats.getOrNull(1)?.let { leftDish ->
                                             SofraPlateItem(
                                                 dish = leftDish,
-                                                plateSize = medPlateSize,
+                                                plateSize = medPlateSize * 0.94f,
+                                                entranceIndex = 2,
+                                                animKey = animKey,
                                                 onClick = { spotlightDish = leftDish }
                                             )
                                         }
                                     }
 
-                                    // Extra meat platters scrollable right beneath
                                     if (sideMeats.size > 2) {
                                         Spacer(modifier = Modifier.height(8.dp))
                                         LazyRow(
                                             contentPadding = PaddingValues(horizontal = 10.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            items(sideMeats.drop(2).take(10), key = { "meat_${it.id}" }) { dish ->
+                                            itemsIndexed(sideMeats.drop(2).take(10), key = { _, it -> "meat_${it.id}" }) { idx, dish ->
                                                 SofraPlateItem(
                                                     dish = dish,
                                                     plateSize = medPlateSize,
+                                                    entranceIndex = idx + 3,
+                                                    animKey = animKey,
                                                     onClick = { spotlightDish = dish }
                                                 )
                                             }
@@ -533,24 +596,27 @@ fun HomeScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
                                 }
 
-                                // Middle Geometric Sadu Woven Ribbon
                                 SaduBandDivider(height = 24.dp)
 
-                                // ROW 3: Chicken & Grills ("الدجاج والمشويات")
                                 val grills = grouped[SECTION_CHICKEN_GRILLS].orEmpty()
                                 if (grills.isNotEmpty()) {
                                     SofraSectionCaption(
                                         title = SECTION_CHICKEN_GRILLS,
-                                        onSeeAll = { selectedSection = SECTION_CHICKEN_GRILLS }
+                                        onSeeAll = {
+                                            selectedSection = SECTION_CHICKEN_GRILLS
+                                            carpetAnimTrigger++
+                                        }
                                     )
                                     LazyRow(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        items(grills.take(12), key = { "grill_${it.id}" }) { dish ->
+                                        itemsIndexed(grills.take(12), key = { _, it -> "grill_${it.id}" }) { idx, dish ->
                                             SofraPlateItem(
                                                 dish = dish,
                                                 plateSize = medPlateSize,
+                                                entranceIndex = idx + 2,
+                                                animKey = animKey,
                                                 onClick = { spotlightDish = dish }
                                             )
                                         }
@@ -558,21 +624,25 @@ fun HomeScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
                                 }
 
-                                // ROW 4: Rice, Breads & Appetizers ("الأرز والمقبلات")
                                 val riceSides = grouped[SECTION_RICE_SIDES].orEmpty()
                                 if (riceSides.isNotEmpty()) {
                                     SofraSectionCaption(
                                         title = SECTION_RICE_SIDES,
-                                        onSeeAll = { selectedSection = SECTION_RICE_SIDES }
+                                        onSeeAll = {
+                                            selectedSection = SECTION_RICE_SIDES
+                                            carpetAnimTrigger++
+                                        }
                                     )
                                     LazyRow(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        items(riceSides.take(12), key = { "rice_${it.id}" }) { dish ->
+                                        itemsIndexed(riceSides.take(12), key = { _, it -> "rice_${it.id}" }) { idx, dish ->
                                             SofraPlateItem(
                                                 dish = dish,
                                                 plateSize = smallPlateSize + 6.dp,
+                                                entranceIndex = idx + 3,
+                                                animKey = animKey,
                                                 onClick = { spotlightDish = dish }
                                             )
                                         }
@@ -580,31 +650,33 @@ fun HomeScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
                                 }
 
-                                // Lower Geometric Sadu Woven Ribbon
                                 SaduBandDivider(height = 26.dp)
 
-                                // ROW 5: Glowing Desserts, Pastries & Drinks ("الحلا والمشروبات")
                                 val sweets = grouped[SECTION_SWEETS_DRINKS].orEmpty()
                                 if (sweets.isNotEmpty()) {
                                     SofraSectionCaption(
                                         title = SECTION_SWEETS_DRINKS,
-                                        onSeeAll = { selectedSection = SECTION_SWEETS_DRINKS }
+                                        onSeeAll = {
+                                            selectedSection = SECTION_SWEETS_DRINKS
+                                            carpetAnimTrigger++
+                                        }
                                     )
                                     LazyRow(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        items(sweets.take(14), key = { "sweet_${it.id}" }) { dish ->
+                                        itemsIndexed(sweets.take(14), key = { _, it -> "sweet_${it.id}" }) { idx, dish ->
                                             SofraPlateItem(
                                                 dish = dish,
                                                 plateSize = smallPlateSize,
+                                                entranceIndex = idx + 4,
+                                                animKey = animKey,
                                                 onClick = { spotlightDish = dish }
                                             )
                                         }
                                     }
                                 }
 
-                                // Compact Offers Ticker right above the bottom bar
                                 val combinedOffers = (offers.map { it.title to it.text } +
                                     (if (timeOffers.isNotEmpty()) timeOffers else activeTimeOffers).map { it.title to it.text })
                                 if (combinedOffers.isNotEmpty()) {
@@ -661,15 +733,24 @@ fun HomeScreen(
                             }
                         }
                     }
+
+                    // Rolling 3D Sadu Carpet Unfurl Animation Overlay (mirrors video!)
+                    SaduCarpetRollTransition(
+                        triggerKey = carpetAnimTrigger,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
 
-            // Bottom Floating Sadu Category Filter Strip (identical concept to video!)
+            // Bottom Floating Sadu Category Filter Strip
             SaduCategoryStripBar(
                 sections = SOFRA_SECTIONS,
                 selectedSection = selectedSection,
                 onSelect = { sec ->
-                    selectedSection = sec
+                    if (selectedSection != sec || isFiltering) {
+                        selectedSection = sec
+                        carpetAnimTrigger++
+                    }
                     if (isFiltering) {
                         onSearchChange("")
                         onTagSelect("الكل")
@@ -680,7 +761,6 @@ fun HomeScreen(
         }
     }
 
-    // Zoomed-in Interactive Dish Spotlight Dialog
     spotlightDish?.let { active ->
         val related = remember(active.id, sourceItems) {
             findRelatedVariants(active, sourceItems)
@@ -722,7 +802,7 @@ private fun SofraSectionCaption(
             onClick = onSeeAll,
             color = Color(0x661C0604),
             shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.heightIn(min = 36.dp)
+            modifier = Modifier.heightIn(min = 38.dp)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -771,6 +851,32 @@ private fun SofraQuickUtilChip(
     }
 }
 
+/**
+ * Interleaves dishes so adjacent plates on the Sadu carpet show maximally distinct food photos.
+ */
+private fun interleaveByPhoto(items: List<MenuItemEntity>): List<MenuItemEntity> {
+    if (items.size <= 2) return items
+    val buckets = items.groupBy { dishFoodDrawableRes(it.name, it.category) }
+        .values
+        .map { it.toMutableList() }
+        .sortedByDescending { it.size }
+        .toMutableList()
+    val result = mutableListOf<MenuItemEntity>()
+    while (buckets.isNotEmpty()) {
+        val it = buckets.iterator()
+        while (it.hasNext()) {
+            val bucket = it.next()
+            if (bucket.isNotEmpty()) {
+                result.add(bucket.removeAt(0))
+            }
+            if (bucket.isEmpty()) {
+                it.remove()
+            }
+        }
+    }
+    return result
+}
+
 private fun buildSofraGroups(items: List<MenuItemEntity>): Map<String, List<MenuItemEntity>> {
     val stews = mutableListOf<MenuItemEntity>()
     val meats = mutableListOf<MenuItemEntity>()
@@ -795,11 +901,18 @@ private fun buildSofraGroups(items: List<MenuItemEntity>): Map<String, List<Menu
                 stews.add(item)
 
             n.contains("ذبيحة") || n.contains("حنيذ") || n.contains("مدفون") ||
+                n.contains("مضبي لحم") || n.contains("مظبي لحم") ||
                 (n.contains("مندي") && !n.contains("دجاج")) ||
                 (n.contains("زربيان") && !n.contains("دجاج")) ||
                 (n.contains("مضغوط") && n.contains("لحم")) ||
                 n.contains("رأس غنم") || c.contains("بحريات") ->
                 meats.add(item)
+
+            (n.contains("زربيان") && n.contains("دجاج")) ||
+                (n.contains("برياني") && !n.contains("لحم")) ||
+                (n.contains("مضغوط") && !n.contains("لحم")) ||
+                c.contains("أرز") || c.contains("مقبلات") || c.contains("سلط") ->
+                riceSides.add(item)
 
             c.contains("لحوم") || c.contains("شاورما") || c.contains("بيتزا") ||
                 n.contains("دجاج") || n.contains("كباب") || n.contains("أوصال") ||
@@ -811,13 +924,12 @@ private fun buildSofraGroups(items: List<MenuItemEntity>): Map<String, List<Menu
         }
     }
 
-    // Ensure every major section is visually balanced and rich even if a dish moved
     return mapOf(
-        SECTION_POPULAR_STEWS to stews.sortedByDescending { it.isPopular },
-        SECTION_MEATS to meats.sortedByDescending { it.price },
-        SECTION_CHICKEN_GRILLS to chickenGrills.sortedByDescending { it.isPopular },
-        SECTION_RICE_SIDES to riceSides.sortedByDescending { it.isPopular },
-        SECTION_SWEETS_DRINKS to sweetsDrinks.sortedByDescending { it.isPopular }
+        SECTION_POPULAR_STEWS to interleaveByPhoto(stews.sortedByDescending { it.isPopular }),
+        SECTION_MEATS to interleaveByPhoto(meats.sortedByDescending { it.price }),
+        SECTION_CHICKEN_GRILLS to interleaveByPhoto(chickenGrills.sortedByDescending { it.isPopular }),
+        SECTION_RICE_SIDES to interleaveByPhoto(riceSides.sortedByDescending { it.isPopular }),
+        SECTION_SWEETS_DRINKS to interleaveByPhoto(sweetsDrinks.sortedByDescending { it.isPopular })
     )
 }
 
