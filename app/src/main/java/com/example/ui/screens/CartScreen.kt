@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,14 +21,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.BookmarkAdded
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.DeliveryDining
 import androidx.compose.material.icons.rounded.LocationOn
@@ -56,7 +53,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,11 +81,7 @@ import com.example.data.local.MenuItemEntity
 import com.example.ui.CartDisplayLine
 import com.example.ui.components.DishImage
 import com.example.ui.components.EmptyStateView
-import com.example.ui.theme.BrandEmerald
-import com.example.ui.theme.BrandEmeraldSoft
-import com.example.ui.theme.BrandOrange
-import com.example.ui.theme.BrandOrangeDark
-import com.example.ui.theme.BrandOrangeSoft
+import com.example.ui.components.SectionHeader
 import com.example.ui.theme.StatusSuccess
 import com.example.util.ExternalIntents
 import com.example.util.FormatAndJson
@@ -148,10 +143,10 @@ fun CartScreen(
     var lat by remember { mutableStateOf<Double?>(null) }
     var lng by remember { mutableStateOf<Double?>(null) }
     var accuracy by remember { mutableStateOf(0) }
-    var locationStatus by remember { mutableStateOf("اضغط لتحديد موقعك بدقة لوصول أسرع (اختياري)") }
+    var locationStatus by remember { mutableStateOf("اضغط لتحديد موقعك عبر GPS (اختياري)") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    // Automatically persist customer details for future orders
+    // Silently persist customer details for future orders
     LaunchedEffect(name, phone, address, tableNumber, mode) {
         prefs.edit()
             .putString("customer_name", name.trim())
@@ -162,7 +157,6 @@ fun CartScreen(
             .apply()
     }
 
-    val hasSavedDetails = name.isNotBlank() || phone.isNotBlank() || address.isNotBlank()
     val deliveryFee = if (mode == "delivery") settings.defaultDeliveryFee else 0
     val grandTotal = subtotal + deliveryFee
 
@@ -177,7 +171,7 @@ fun CartScreen(
                 lat = loc.latitude
                 lng = loc.longitude
                 accuracy = loc.accuracy.roundToInt()
-                locationStatus = "تم تحديد موقعك بنجاح (دقة تقريبية ${accuracy}م)"
+                locationStatus = "تم تحديد الموقع بدقة تقريبية ${accuracy}م"
             } else {
                 locationStatus = "لم يتم العثور على إشارة GPS حالياً، يمكنك إكمال الطلب بالعنوان"
             }
@@ -195,7 +189,7 @@ fun CartScreen(
                 lat = loc.latitude
                 lng = loc.longitude
                 accuracy = loc.accuracy.roundToInt()
-                locationStatus = "تم تحديد موقعك بنجاح (دقة تقريبية ${accuracy}م)"
+                locationStatus = "تم تحديد الموقع بدقة تقريبية ${accuracy}م"
             } else {
                 locationStatus = "شغّل GPS أو أكمل الطلب بالعنوان المكتوب"
             }
@@ -227,152 +221,35 @@ fun CartScreen(
     if (cartLines.isEmpty()) {
         EmptyStateView(
             icon = Icons.Rounded.ShoppingCart,
-            title = "سلتك فارغة حالياً",
-            subtitle = "تصفح المنيو وأضف وجباتك المفضلة لإرسال طلبك بسهولة",
+            title = "السلة فارغة",
+            subtitle = "تصفح المنيو وأضف وجباتك المفضلة للطلب",
             actionLabel = "تصفح المنيو",
             onAction = onBrowseMenu,
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+            modifier = Modifier.fillMaxSize()
         )
         return
     }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = BrandEmerald,
-        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        focusedLabelColor = BrandEmerald,
-        cursorColor = BrandEmerald
-    )
-
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize()
     ) {
-        // Header row
         item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "سلة الطلبات",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Surface(
-                    color = BrandOrangeSoft,
-                    shape = RoundedCornerShape(50)
-                ) {
-                    Text(
-                        text = "${cartLines.sumOf { it.quantity }} وجبات",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = BrandOrangeDark,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
-                }
-            }
+            SectionHeader(title = "سلة الطلب (${cartLines.sumOf { it.quantity }})")
         }
 
-        // Delivery vs Dine-In Pill Switcher
-        if (!settings.deliveryOnly && !deliveryBlocked) {
-            item {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp)
-                    ) {
-                        val delSelected = mode == "delivery"
-                        Surface(
-                            onClick = { mode = "delivery"; errorMsg = null },
-                            color = if (delSelected) BrandEmerald else Color.Transparent,
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("mode_delivery_button")
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DeliveryDining,
-                                    contentDescription = null,
-                                    tint = if (delSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "توصيل للبيت",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (delSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        val tblSelected = mode == "table"
-                        Surface(
-                            onClick = { mode = "table"; errorMsg = null },
-                            color = if (tblSelected) BrandEmerald else Color.Transparent,
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("mode_table_button")
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Restaurant,
-                                    contentDescription = null,
-                                    tint = if (tblSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "داخل المطعم",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (tblSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Cart Items Cards
+        // Cart Item Cards (original dark/gold compact style with 58.dp DishImage)
         items(cartLines, key = { it.menuItem.id }) { line ->
             Card(
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -382,8 +259,8 @@ fun CartScreen(
                         contentDescription = line.menuItem.name,
                         dishName = line.menuItem.name,
                         modifier = Modifier
-                            .size(66.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .size(58.dp)
+                            .clip(RoundedCornerShape(12.dp))
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -401,64 +278,57 @@ fun CartScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = FormatAndJson.formatPriceYr(line.lineTotal),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Black,
-                            color = BrandEmerald
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
 
-                    Surface(
-                        color = BrandOrangeSoft,
-                        border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.35f)),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { onUpdateQty(line.menuItem.id, -1) },
-                                modifier = Modifier.testTag("cart_dec_${line.menuItem.id}")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { onUpdateQty(line.menuItem.id, -1) },
+                            modifier = Modifier.testTag("cart_dec_${line.menuItem.id}")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Remove,
-                                        contentDescription = "تقليل",
-                                        tint = BrandOrange,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.Remove,
+                                    contentDescription = "تقليل",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(17.dp)
+                                )
                             }
-                            Text(
-                                text = "${line.quantity}",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Black,
-                                color = BrandOrangeDark
-                            )
-                            IconButton(
-                                onClick = { onUpdateQty(line.menuItem.id, 1) },
-                                modifier = Modifier.testTag("cart_inc_${line.menuItem.id}")
+                        }
+                        Text(
+                            text = "${line.quantity}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        IconButton(
+                            onClick = { onUpdateQty(line.menuItem.id, 1) },
+                            modifier = Modifier.testTag("cart_inc_${line.menuItem.id}")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .background(BrandOrange),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Add,
-                                        contentDescription = "زيادة",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = "زيادة",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(17.dp)
+                                )
                             }
                         }
                     }
@@ -466,134 +336,59 @@ fun CartScreen(
             }
         }
 
-        // Complete your meal horizontal add-on strip
-        if (suggestedAddons.isNotEmpty()) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "أكمل وجبتك",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(suggestedAddons, key = { "addon_${it.id}" }) { addon ->
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                modifier = Modifier.width(146.dp)
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(78.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                    ) {
-                                        DishImage(
-                                            imagePath = addon.imageUri,
-                                            category = addon.category,
-                                            contentDescription = addon.name,
-                                            dishName = addon.name,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = addon.name,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = FormatAndJson.formatPriceYr(addon.price),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Black,
-                                            color = BrandEmerald
-                                        )
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(CircleShape)
-                                                .background(BrandOrange)
-                                                .clickable { onAddAddon(addon) }
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Add,
-                                                contentDescription = "إضافة ${addon.name}",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Checkout & Customer Details Card
+        // Subtotal Card & Mode Switcher
         item {
             Card(
-                shape = RoundedCornerShape(22.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "بيانات التوصيل والطلب",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (hasSavedDetails) {
-                            Surface(
-                                color = BrandEmeraldSoft,
-                                shape = RoundedCornerShape(50)
+                    if (!settings.deliveryOnly && !deliveryBlocked) {
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            SegmentedButton(
+                                selected = mode == "delivery",
+                                onClick = { mode = "delivery"; errorMsg = null },
+                                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                                icon = { Icon(Icons.Rounded.DeliveryDining, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                colors = SegmentedButtonDefaults.colors(
+                                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    inactiveContentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("mode_delivery_button")
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.BookmarkAdded,
-                                        contentDescription = null,
-                                        tint = BrandEmerald,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = "محفوظة",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = BrandEmerald
-                                    )
-                                }
+                                Text("توصيل للبيت", fontWeight = FontWeight.Bold)
+                            }
+                            SegmentedButton(
+                                selected = mode == "table",
+                                onClick = { mode = "table"; errorMsg = null },
+                                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                                icon = { Icon(Icons.Rounded.Restaurant, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                colors = SegmentedButtonDefaults.colors(
+                                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    inactiveContentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("mode_table_button")
+                            ) {
+                                Text("داخل المطعم", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
 
                     if (deliveryBlocked) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.errorContainer,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -605,7 +400,7 @@ fun CartScreen(
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(12.dp)
+                                modifier = Modifier.padding(10.dp)
                             )
                         }
                     }
@@ -615,11 +410,10 @@ fun CartScreen(
                             value = tableNumber,
                             onValueChange = { tableNumber = FormatAndJson.normalizeDigits(it) },
                             label = { Text("رقم الطاولة") },
-                            leadingIcon = { Icon(Icons.Rounded.TableRestaurant, contentDescription = null, tint = BrandEmerald) },
+                            leadingIcon = { Icon(Icons.Rounded.TableRestaurant, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            colors = fieldColors,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("cart_table_input")
@@ -634,10 +428,9 @@ fun CartScreen(
                             value = name,
                             onValueChange = { name = it },
                             label = { Text("الاسم الكامل") },
-                            leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null, tint = BrandEmerald) },
+                            leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            colors = fieldColors,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("cart_name_input")
@@ -646,11 +439,10 @@ fun CartScreen(
                             value = phone,
                             onValueChange = { phone = FormatAndJson.normalizeDigits(it) },
                             label = { Text("رقم الجوال") },
-                            leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null, tint = BrandEmerald) },
+                            leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            colors = fieldColors,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("cart_phone_input")
@@ -659,9 +451,8 @@ fun CartScreen(
                             value = address,
                             onValueChange = { address = it },
                             label = { Text("العنوان بالتفصيل") },
-                            leadingIcon = { Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = BrandEmerald) },
+                            leadingIcon = { Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                             shape = RoundedCornerShape(14.dp),
-                            colors = fieldColors,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("cart_address_input")
@@ -677,7 +468,6 @@ fun CartScreen(
                                     onValueChange = {},
                                     readOnly = true,
                                     shape = RoundedCornerShape(14.dp),
-                                    colors = fieldColors,
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = driverMenuExpanded) },
                                     modifier = Modifier
                                         .menuAnchor(MenuAnchorType.PrimaryNotEditable)
@@ -704,8 +494,8 @@ fun CartScreen(
                         Surface(
                             onClick = { requestLocation() },
                             shape = RoundedCornerShape(14.dp),
-                            color = if (lat != null) BrandEmeraldSoft else BrandOrangeSoft,
-                            border = BorderStroke(1.dp, if (lat != null) StatusSuccess else BrandOrange.copy(alpha = 0.6f)),
+                            color = if (lat != null) StatusSuccess.copy(alpha = 0.16f) else MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, if (lat != null) StatusSuccess else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 50.dp)
@@ -718,7 +508,7 @@ fun CartScreen(
                                 Icon(
                                     Icons.Rounded.MyLocation,
                                     contentDescription = "تحديد الموقع",
-                                    tint = if (lat != null) StatusSuccess else BrandOrange
+                                    tint = if (lat != null) StatusSuccess else MaterialTheme.colorScheme.primary
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
@@ -726,7 +516,7 @@ fun CartScreen(
                                         text = if (lat != null) "تحديث موقعي الحالي (GPS)" else "تحديد موقعي (GPS)",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (lat != null) BrandEmerald else BrandOrangeDark
+                                        color = if (lat != null) StatusSuccess else MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Text(
                                         text = locationStatus,
@@ -736,60 +526,42 @@ fun CartScreen(
                                 }
                             }
                         }
-
-                        Text(
-                            text = "بياناتك محفوظة تلقائياً لتسهيل طلباتك القادمة",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = BrandEmerald
-                        )
                     }
-                }
-            }
-        }
 
-        // Transparent Order Summary Card + Primary Emerald Submit CTA
-        item {
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "ملخص الفاتورة",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Text("المجموع الفرعي", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(FormatAndJson.formatPriceYr(subtotal), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                     }
                     if (mode == "delivery") {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                             Text("رسوم التوصيل", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = if (deliveryFee > 0) FormatAndJson.formatPriceYr(deliveryFee) else "حسب الموقع / مجاني",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (deliveryFee > 0) MaterialTheme.colorScheme.onSurface else BrandEmerald
+                                color = if (deliveryFee > 0) MaterialTheme.colorScheme.onSurface else StatusSuccess
                             )
                         }
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("الإجمالي النهائي", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                        Text("الإجمالي", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                         Text(
                             text = FormatAndJson.formatPriceYr(grandTotal),
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
-                            color = BrandEmerald
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
 
@@ -809,8 +581,6 @@ fun CartScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(2.dp))
-
                     Button(
                         onClick = {
                             onSubmitOrder(
@@ -823,19 +593,19 @@ fun CartScreen(
                             )
                         },
                         enabled = !bothUnavailable,
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = BrandEmerald,
-                            contentColor = Color.White
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 56.dp)
+                            .heightIn(min = 54.dp)
                             .testTag("submit_order_button")
                     ) {
                         Text(
-                            text = if (bothUnavailable) "الطلبات متوقفة مؤقتاً" else "تأكيد وإرسال الطلب • ${FormatAndJson.formatPriceYr(grandTotal)}",
-                            style = MaterialTheme.typography.titleSmall,
+                            text = if (bothUnavailable) "الطلبات متوقفة مؤقتاً" else "إرسال الطلب الآن",
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
@@ -847,19 +617,19 @@ fun CartScreen(
                         OutlinedButton(
                             onClick = { ExternalIntents.openWhatsApp(context, settings.whatsappNumber, buildOrderShareText()) },
                             border = BorderStroke(1.dp, Color(0xFF25D366)),
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                         ) {
-                            Icon(Icons.Rounded.Chat, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Chat, contentDescription = null, tint = Color(0xFF25D366), modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("واتساب", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+                            Text("واتساب", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = { ExternalIntents.sendSms(context, settings.whatsappNumber, buildOrderShareText()) },
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
@@ -872,6 +642,6 @@ fun CartScreen(
                 }
             }
         }
-        item { Spacer(modifier = Modifier.height(18.dp)) }
+        item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }

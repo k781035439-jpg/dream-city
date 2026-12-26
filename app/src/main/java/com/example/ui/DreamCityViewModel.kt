@@ -160,7 +160,7 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
 
     val themeMode: StateFlow<ThemeMode> = settings
         .map { ThemeMode.fromKey(it.themeMode) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.DAY)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.NIGHT)
 
     val offers: StateFlow<List<OfferItem>> = settings
         .map { FormatAndJson.parseOffers(it.offersJson) }
@@ -227,13 +227,13 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
         AlertNotifier.ensureChannels(application)
         viewModelScope.launch {
             repo.seedIfNeeded(application)
-            // One-time migration for existing installs so users immediately see the approved white + emerald + orange design
-            if (!uiPrefs.getBoolean("v15_white_emerald_migrated", false)) {
+            // One-time migration to restore the original obsidian + champagne gold theme for existing installs
+            if (!uiPrefs.getBoolean("v16_original_night_restored", false)) {
                 val cur = db.settingsDao().getSettings()
-                if (cur != null && cur.themeMode != "day") {
-                    repo.updateSettings(cur.copy(themeMode = "day"))
+                if (cur != null && cur.themeMode != "night") {
+                    repo.updateSettings(cur.copy(themeMode = "night"))
                 }
-                uiPrefs.edit().putBoolean("v15_white_emerald_migrated", true).apply()
+                uiPrefs.edit().putBoolean("v16_original_night_restored", true).apply()
             }
         }
     }

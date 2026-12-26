@@ -17,42 +17,17 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.data.model.ThemeMode
 
-private val DayColorScheme = lightColorScheme(
-    primary = BrandEmerald,
-    onPrimary = Color.White,
-    primaryContainer = BrandEmeraldSoft,
-    onPrimaryContainer = BrandEmerald,
-    secondary = BrandOrange,
-    onSecondary = Color.White,
-    secondaryContainer = BrandOrangeSoft,
-    onSecondaryContainer = BrandOrangeDark,
-    tertiary = BrandEmeraldLight,
-    onTertiary = Color.White,
-    background = CreamBackground,
-    onBackground = EspressoText,
-    surface = CreamSurface,
-    onSurface = EspressoText,
-    surfaceVariant = CreamElevated,
-    onSurfaceVariant = OliveMuted,
-    outline = CreamOutline,
-    outlineVariant = Color(0xFFE5E7EB),
-    error = StatusDanger,
-    onError = Color.White,
-    errorContainer = Color(0xFFFEE2E2),
-    onErrorContainer = Color(0xFF991B1B)
-)
-
 private val NightColorScheme = darkColorScheme(
     primary = RoyalAmber,
-    onPrimary = Color(0xFF042116),
-    primaryContainer = Color(0xFF0D3326),
+    onPrimary = Color(0xFF141008),
+    primaryContainer = Color(0xFF2A2214),
     onPrimaryContainer = WarmGold,
-    secondary = BrandOrange,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF3A1F0D),
-    onSecondaryContainer = Color(0xFFFDBA74),
+    secondary = BrandEmerald,
+    onSecondary = Color(0xFF042111),
+    secondaryContainer = Color(0xFF11291B),
+    onSecondaryContainer = BrandEmeraldLight,
     tertiary = WarmGold,
-    onTertiary = Color(0xFF042116),
+    onTertiary = Color(0xFF141008),
     background = ObsidianInk,
     onBackground = ChampagneWhite,
     surface = CharcoalSurface,
@@ -65,17 +40,40 @@ private val NightColorScheme = darkColorScheme(
     onError = Color.White
 )
 
-private val PartyColorScheme = lightColorScheme(
-    primary = PartyGold,
+private val DayColorScheme = lightColorScheme(
+    primary = EmeraldPrimary,
     onPrimary = Color.White,
-    primaryContainer = PartyGoldSoft,
-    onPrimaryContainer = BrandOrangeDark,
-    secondary = PartyWine,
+    primaryContainer = Color(0xFFF6ECD8),
+    onPrimaryContainer = Color(0xFF5A3B08),
+    secondary = BurnishedGold,
     onSecondary = Color.White,
-    secondaryContainer = BrandEmeraldSoft,
-    onSecondaryContainer = BrandEmerald,
-    tertiary = BrandEmeraldLight,
+    secondaryContainer = Color(0xFFDCFCE7),
+    onSecondaryContainer = Color(0xFF14532D),
+    tertiary = Color(0xFFC9912E),
     onTertiary = Color.White,
+    background = CreamBackground,
+    onBackground = EspressoText,
+    surface = CreamSurface,
+    onSurface = EspressoText,
+    surfaceVariant = CreamElevated,
+    onSurfaceVariant = OliveMuted,
+    outline = CreamOutline,
+    outlineVariant = Color(0x0F000000),
+    error = StatusDanger,
+    onError = Color.White
+)
+
+private val PartyColorScheme = darkColorScheme(
+    primary = PartyGold,
+    onPrimary = Color(0xFF1A1406),
+    primaryContainer = Color(0xFF2E2418),
+    onPrimaryContainer = PartyGoldSoft,
+    secondary = PartyWine,
+    onSecondary = Color(0xFF04201C),
+    secondaryContainer = Color(0xFF112A2A),
+    onSecondaryContainer = Color(0xFF99F6E4),
+    tertiary = BrandEmerald,
+    onTertiary = Color(0xFF042111),
     background = BurgundyInk,
     onBackground = PartyCream,
     surface = BurgundySurface,
@@ -83,7 +81,7 @@ private val PartyColorScheme = lightColorScheme(
     surfaceVariant = BurgundyElevated,
     onSurfaceVariant = PartyMist,
     outline = PartyOutline,
-    outlineVariant = Color(0xFFFFEDD5),
+    outlineVariant = Color(0x14F5E6C8),
     error = StatusDanger,
     onError = Color.White
 )
@@ -92,20 +90,20 @@ val DreamCityShapes = Shapes(
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraLarge = RoundedCornerShape(26.dp)
 )
 
 @Composable
 fun DreamCityTheme(
-    themeMode: ThemeMode = ThemeMode.DAY,
+    themeMode: ThemeMode = ThemeMode.NIGHT,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when (themeMode) {
-        ThemeMode.DAY -> DayColorScheme
         ThemeMode.NIGHT -> NightColorScheme
+        ThemeMode.DAY -> DayColorScheme
         ThemeMode.PARTY -> PartyColorScheme
     }
-    val isLight = themeMode != ThemeMode.NIGHT
+    val isLight = themeMode == ThemeMode.DAY
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

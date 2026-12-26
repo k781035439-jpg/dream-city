@@ -69,7 +69,6 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OrderTrackingScreen
 import com.example.ui.screens.OrdersListScreen
 import com.example.ui.screens.SmartPickerScreen
-import com.example.ui.screens.WelcomeOnboardingScreen
 import com.example.ui.theme.DreamCityTheme
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -94,12 +93,11 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val showSplash by vm.showSplash.collectAsStateWithLifecycle()
 
-    val onboardingCompleted by vm.onboardingCompleted.collectAsStateWithLifecycle()
     val firebaseReady = remember(context) { FirebaseInitHelper.ensureReady(context) }
     var currentUser by remember(firebaseReady) {
         mutableStateOf(if (firebaseReady) Firebase.auth.currentUser else null)
     }
-    var showCloudAuthScreen by remember { mutableStateOf(false) }
+    var guestBrowseMode by remember { mutableStateOf(false) }
     var guestSignInNotice by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(firebaseReady) {
@@ -107,7 +105,7 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
             if (auth.currentUser != null) {
-                showCloudAuthScreen = false
+                guestBrowseMode = false
                 guestSignInNotice = null
             }
         }
@@ -130,29 +128,13 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
     DreamCityTheme(themeMode = themeMode) {
         AtmosphereBackground {
             when {
-                !onboardingCompleted && currentUser == null -> {
-                    WelcomeOnboardingScreen(
-                        restaurantName = "مطاعم دريم سيتي",
-                        tagline = "طعم أصيل .. جودة عالية",
-                        onStartOrdering = {
-                            vm.completeOnboarding()
-                            showCloudAuthScreen = false
-                        },
-                        onGoogleSignIn = {
-                            vm.completeOnboarding()
-                            guestSignInNotice = null
-                            showCloudAuthScreen = true
-                        }
-                    )
-                }
-
                 !firebaseReady -> {
-                    if (onboardingCompleted && !showCloudAuthScreen) {
+                    if (guestBrowseMode) {
                         CustomerOfflineMenuContent(
                             vm = vm,
                             onRequestSignIn = { msg ->
                                 guestSignInNotice = msg
-                                showCloudAuthScreen = true
+                                guestBrowseMode = false
                             }
                         )
                     } else {
@@ -164,32 +146,32 @@ fun DreamCityApp(vm: DreamCityViewModel = viewModel()) {
                     }
                 }
 
-                currentUser == null && showCloudAuthScreen -> {
-                    CloudAuthScreen(
-                        appTitle = "مطاعم دريم سيتي",
-                        subtitle = "سجّل الدخول بحساب Google لحفظ طلباتك ومتابعتها عبر الإنترنت لحظياً.",
-                        onAuthSuccess = {
-                            showCloudAuthScreen = false
-                            guestSignInNotice = null
-                            currentUser = Firebase.auth.currentUser
-                        },
-                        secondaryActionLabel = "العودة لتصفح المنيو كزائر",
-                        onSecondaryAction = {
-                            guestSignInNotice = null
-                            showCloudAuthScreen = false
-                        },
-                        initialNotice = guestSignInNotice
-                    )
-                }
-
                 currentUser == null -> {
-                    CustomerOfflineMenuContent(
-                        vm = vm,
-                        onRequestSignIn = { msg ->
-                            guestSignInNotice = msg
-                            showCloudAuthScreen = true
-                        }
-                    )
+                    if (guestBrowseMode) {
+                        CustomerOfflineMenuContent(
+                            vm = vm,
+                            onRequestSignIn = { msg ->
+                                guestSignInNotice = msg
+                                guestBrowseMode = false
+                            }
+                        )
+                    } else {
+                        CloudAuthScreen(
+                            appTitle = "مطاعم دريم سيتي",
+                            subtitle = "سجّل الدخول بحساب Google لحفظ طلباتك ومتابعتها عبر الإنترنت لحظياً.",
+                            onAuthSuccess = {
+                                guestBrowseMode = false
+                                guestSignInNotice = null
+                                currentUser = Firebase.auth.currentUser
+                            },
+                            secondaryActionLabel = "تصفح المنيو فقط (بدون حساب)",
+                            onSecondaryAction = {
+                                guestSignInNotice = null
+                                guestBrowseMode = true
+                            },
+                            initialNotice = guestSignInNotice
+                        )
+                    }
                 }
 
                 else -> {

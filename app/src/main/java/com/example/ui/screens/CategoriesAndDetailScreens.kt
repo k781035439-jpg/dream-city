@@ -52,8 +52,8 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.MenuItemEntity
 import com.example.data.model.DreamCityCatalog
 import com.example.ui.components.CategoryCard
+import com.example.ui.components.DishCard
 import com.example.ui.components.EmptyStateView
-import com.example.ui.components.HorizontalDishCard
 import com.example.ui.components.SectionHeader
 
 @Composable
@@ -132,7 +132,7 @@ fun CategoryDetailScreen(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val columns = if (maxWidth >= 600.dp) 2 else 1
+        val columns = if (maxWidth >= 600.dp) 3 else 2
 
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
@@ -298,36 +298,22 @@ fun CategoryDetailScreen(
                     )
                 }
             } else {
-                if (columns == 1) {
-                    items(filtered, key = { it.id }) { dish ->
-                        HorizontalDishCard(
-                            item = dish,
-                            qtyInCart = cartQuantities[dish.id] ?: 0,
-                            onClick = { onDishClick(dish) },
-                            onAddClick = { onAddToCart(dish) },
-                            onUpdateQty = onUpdateCartQty?.let { cb -> { delta -> cb(dish.id, delta) } }
-                        )
-                    }
-                } else {
-                    val rows = filtered.chunked(columns)
-                    items(rows) { rowItems ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            rowItems.forEach { dish ->
-                                HorizontalDishCard(
-                                    item = dish,
-                                    qtyInCart = cartQuantities[dish.id] ?: 0,
-                                    onClick = { onDishClick(dish) },
-                                    onAddClick = { onAddToCart(dish) },
-                                    onUpdateQty = onUpdateCartQty?.let { cb -> { delta -> cb(dish.id, delta) } },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            repeat(columns - rowItems.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
+                val rows = filtered.chunked(columns)
+                items(rows) { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        rowItems.forEach { dish ->
+                            DishCard(
+                                item = dish,
+                                onClick = { onDishClick(dish) },
+                                onAddClick = { onAddToCart(dish) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(columns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }

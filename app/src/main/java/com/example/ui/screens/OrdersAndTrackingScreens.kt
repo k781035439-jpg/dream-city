@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeliveryDining
 import androidx.compose.material.icons.rounded.Inventory2
@@ -34,7 +33,6 @@ import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -43,7 +41,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,11 +65,9 @@ import com.example.data.local.OrderMessageEntity
 import com.example.data.model.OrderStage
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.OrderTrackingLiveMap
+import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
-import com.example.ui.theme.BrandEmerald
-import com.example.ui.theme.BrandEmeraldSoft
-import com.example.ui.theme.BrandOrange
-import com.example.ui.theme.BrandOrangeSoft
+import com.example.ui.theme.StatusInfo
 import com.example.ui.theme.StatusSuccess
 import com.example.util.ExternalIntents
 import com.example.util.FormatAndJson
@@ -84,18 +79,13 @@ fun OrdersListScreen(
     onBrowseMenu: () -> Unit,
     onReorder: ((OrderEntity) -> Unit)? = null
 ) {
-    var selectedSegment by remember { mutableStateOf("active") }
     var phoneQuery by remember { mutableStateOf("") }
     var searchFeedback by remember { mutableStateOf<String?>(null) }
 
-    val activeOrders = remember(orders) { orders.filter { OrderStage.fromKey(it.status) != OrderStage.CLOSED } }
-    val pastOrders = remember(orders) { orders.filter { OrderStage.fromKey(it.status) == OrderStage.CLOSED } }
-
-    val segmented = if (selectedSegment == "active") activeOrders else pastOrders
-    val filtered = remember(segmented, phoneQuery) {
+    val filtered = remember(orders, phoneQuery) {
         val clean = FormatAndJson.normalizeDigits(phoneQuery).filter(Char::isDigit)
-        if (clean.isEmpty()) segmented
-        else segmented.filter {
+        if (clean.isEmpty()) orders
+        else orders.filter {
             it.customerPhone.filter(Char::isDigit).contains(clean.takeLast(8)) ||
                 it.tableNumber.contains(clean) ||
                 it.orderNumber.toString().contains(clean)
@@ -127,75 +117,12 @@ fun OrdersListScreen(
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+        modifier = Modifier.fillMaxSize()
     ) {
         item {
-            Text(
-                text = "طلباتي",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            SectionHeader(title = "طلباتي ومتابعة التوصيل")
         }
 
-        // Sleek Active / Past Pill Toggle Tabs
-        item {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp)
-                ) {
-                    val activeSel = selectedSegment == "active"
-                    Surface(
-                        onClick = { selectedSegment = "active" },
-                        color = if (activeSel) BrandEmerald else Color.Transparent,
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("orders_tab_active")
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
-                            Text(
-                                text = "الحالية (${activeOrders.size})",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (activeSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    val pastSel = selectedSegment == "past"
-                    Surface(
-                        onClick = { selectedSegment = "past" },
-                        color = if (pastSel) BrandEmerald else Color.Transparent,
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("orders_tab_past")
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
-                            Text(
-                                text = "السابقة (${pastOrders.size})",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (pastSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Quick Search Bar
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -205,25 +132,18 @@ fun OrdersListScreen(
                     OutlinedTextField(
                         value = phoneQuery,
                         onValueChange = { phoneQuery = it; searchFeedback = null },
-                        placeholder = { Text("ابحث برقم الجوال أو الطلب") },
-                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = BrandEmerald) },
+                        placeholder = { Text("ابحث برقم الجوال أو الطلب أو الطاولة") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         singleLine = true,
-                        shape = RoundedCornerShape(50),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = BrandEmerald,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                        ),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("track_number_input")
                     )
                     Button(
                         onClick = { triggerTrack() },
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandEmerald),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .heightIn(min = 52.dp)
                             .testTag("track_order_button")
@@ -233,15 +153,14 @@ fun OrdersListScreen(
                 }
                 if (searchFeedback != null) {
                     Surface(
-                        color = BrandEmeraldSoft,
+                        color = MaterialTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = searchFeedback!!,
                             style = MaterialTheme.typography.bodySmall,
-                            color = BrandEmerald,
-                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
@@ -253,8 +172,8 @@ fun OrdersListScreen(
             item {
                 EmptyStateView(
                     icon = Icons.Rounded.Inventory2,
-                    title = if (selectedSegment == "active") "لا توجد طلبات حالية" else "لا توجد طلبات سابقة",
-                    subtitle = if (selectedSegment == "active") "أضف وجباتك إلى السلة وأرسل طلبك لتتابعه هنا لحظة بلحظة" else "ستظهر طلباتك المكتملة هنا لسهولة إعادة الطلب",
+                    title = "لا توجد طلبات حالياً",
+                    subtitle = "أضف وجباتك إلى السلة وأرسل طلبك لتتابعه هنا لحظة بلحظة",
                     actionLabel = "تصفح المنيو",
                     onAction = onBrowseMenu
                 )
@@ -264,27 +183,19 @@ fun OrdersListScreen(
                 val stage = OrderStage.fromKey(order.status)
                 val isClosed = stage == OrderStage.CLOSED
                 val lines = remember(order.itemsJson) { FormatAndJson.parseOrderItems(order.itemsJson) }
-                val stepIndex = when (stage) {
-                    OrderStage.NEW -> 0
-                    OrderStage.RECEIVED -> 1
-                    OrderStage.PREPARING, OrderStage.READY -> 1
-                    OrderStage.OUT -> 2
-                    OrderStage.CLOSED -> 3
-                }
 
                 Card(
                     onClick = { onOpenOrder(order.id) },
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("order_card_${order.id}")
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -294,15 +205,15 @@ fun OrdersListScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (order.type == "delivery") BrandOrangeSoft else BrandEmeraldSoft),
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = if (order.type == "delivery") Icons.Rounded.DeliveryDining else Icons.Rounded.Restaurant,
                                         contentDescription = null,
-                                        tint = if (order.type == "delivery") BrandOrange else BrandEmerald,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -311,7 +222,7 @@ fun OrdersListScreen(
                                     Text(
                                         text = if (order.type == "delivery") "طلب توصيل #${order.orderNumber}" else "طاولة ${order.tableNumber} • #${order.orderNumber}",
                                         style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Black
+                                        fontWeight = FontWeight.Bold
                                     )
                                     Text(
                                         text = FormatAndJson.formatTime(order.createdAt),
@@ -321,51 +232,6 @@ fun OrdersListScreen(
                                 }
                             }
                             StatusPill(stage = stage)
-                        }
-
-                        // Compact 4-step emerald/orange progress bar on active orders
-                        if (!isClosed) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val stepLabels = listOf("استلام", "تجهيز", "في الطريق", "تم التسليم")
-                                stepLabels.forEachIndexed { idx, lbl ->
-                                    val done = idx < stepIndex
-                                    val active = idx == stepIndex
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(5.dp)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(
-                                                    when {
-                                                        done -> BrandEmerald
-                                                        active -> BrandOrange
-                                                        else -> MaterialTheme.colorScheme.surfaceVariant
-                                                    }
-                                                )
-                                        )
-                                        Text(
-                                            text = lbl,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (active || done) FontWeight.Bold else FontWeight.Normal,
-                                            color = when {
-                                                done -> BrandEmerald
-                                                active -> BrandOrange
-                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
                         }
 
                         Text(
@@ -386,15 +252,15 @@ fun OrdersListScreen(
                             Text(
                                 text = FormatAndJson.formatPriceYr(order.subtotal + order.deliveryFee),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Black,
-                                color = BrandEmerald
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.primary
                             )
                             if (isClosed && onReorder != null) {
-                                Button(
+                                OutlinedButton(
                                     onClick = { onReorder(order) },
-                                    shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.buttonColors(containerColor = BrandEmerald),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Icon(Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -402,22 +268,11 @@ fun OrdersListScreen(
                                     Text("إعادة الطلب", fontWeight = FontWeight.Bold)
                                 }
                             } else {
-                                OutlinedButton(
-                                    onClick = { onOpenOrder(order.id) },
-                                    shape = RoundedCornerShape(50),
-                                    border = BorderStroke(1.dp, BrandEmerald),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ChatBubbleOutline,
-                                        contentDescription = null,
-                                        tint = BrandEmerald,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("مراسلة ومتابعة", color = BrandEmerald, fontWeight = FontWeight.Bold)
-                                }
+                                Text(
+                                    text = "اضغط للمتابعة والمراسلة",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -534,8 +389,8 @@ fun OrderTrackingScreen(
                                         .clip(CircleShape)
                                         .background(
                                             when {
-                                                done -> BrandEmerald
-                                                active -> BrandOrange
+                                                done -> StatusSuccess
+                                                active -> StatusInfo
                                                 else -> MaterialTheme.colorScheme.surfaceVariant
                                             }
                                         ),
