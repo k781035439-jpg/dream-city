@@ -365,7 +365,11 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
                             onOpenSmartPicker = { vm.selectTab(CustomerTab.SMART_PICKER) },
                             onOpenCategory = { cat -> vm.navigateTo(AppDestination.CategoryDetail(cat)) },
                             onDishClick = { vm.showDishDetail(it) },
-                            onAddToCart = vm::addToCart
+                            onAddToCart = vm::addToCart,
+                            allMenuItems = menuItems,
+                            cartCount = cartCount,
+                            cartSubtotal = cartSubtotal,
+                            onOpenCart = { vm.selectTab(CustomerTab.CART) }
                         )
 
                         CustomerTab.CATEGORIES -> CategoriesScreen(
@@ -638,7 +642,11 @@ private fun CustomerOfflineMenuContent(
                                 onOpenSmartPicker = { vm.selectTab(CustomerTab.SMART_PICKER) },
                                 onOpenCategory = { cat -> vm.navigateTo(AppDestination.CategoryDetail(cat)) },
                                 onDishClick = { vm.showDishDetail(it) },
-                                onAddToCart = vm::addToCart
+                                onAddToCart = vm::addToCart,
+                                allMenuItems = menuItems,
+                                cartCount = cartCount,
+                                cartSubtotal = cartSubtotal,
+                                onOpenCart = { vm.selectTab(CustomerTab.CART) }
                             )
 
                             CustomerTab.CATEGORIES -> CategoriesScreen(
