@@ -78,6 +78,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -170,6 +171,38 @@ fun HomeScreen(
     }
 
     val heroSlides = remember(bannerTimeOffers, offers) {
+        fun matchOfferDrawable(title: String, body: String, fallbackIdx: Int): Int {
+            val txt = "$title $body".lowercase()
+            return when {
+                txt.contains("فطور") || txt.contains("صباح") || txt.contains("فول") || txt.contains("فاصوليا") || txt.contains("بيض") ->
+                    R.drawable.img_dish_foul_yemeni
+                txt.contains("عشاء") || txt.contains("غداء") || txt.contains("وليمة") || txt.contains("عائل") ->
+                    R.drawable.img_yemeni_hero_feast
+                txt.contains("مشاو") || txt.contains("كباب") || txt.contains("فحم") || txt.contains("شيش") || txt.contains("مظبي") || txt.contains("مضبي") ->
+                    R.drawable.img_yemeni_grills
+                txt.contains("مندي") || txt.contains("زربيان") || txt.contains("برياني") || txt.contains("رز") ->
+                    R.drawable.img_yemeni_mandi
+                txt.contains("حنيذ") || txt.contains("مدفون") || txt.contains("لحم") ->
+                    R.drawable.img_dish_haneeth_lamb
+                txt.contains("سمك") || txt.contains("بحر") || txt.contains("جمبري") ->
+                    R.drawable.img_yemeni_seafood
+                txt.contains("حلو") || txt.contains("كنافة") || txt.contains("بنت الصحن") || txt.contains("كيك") ->
+                    R.drawable.img_yemeni_kunafa
+                txt.contains("عصير") || txt.contains("مشروب") || txt.contains("كوكتيل") ->
+                    R.drawable.img_dish_arayes_juice
+                txt.contains("شاورما") || txt.contains("بيتزا") || txt.contains("برجر") || txt.contains("بروست") ->
+                    R.drawable.img_yemeni_broast
+                else -> {
+                    val fallbacks = listOf(
+                        R.drawable.img_yemeni_mandi,
+                        R.drawable.img_yemeni_grills,
+                        R.drawable.img_dish_haneeth_lamb,
+                        R.drawable.img_yemeni_hero_feast
+                    )
+                    fallbacks[fallbackIdx % fallbacks.size]
+                }
+            }
+        }
         val cloudSlides = buildList {
             bannerTimeOffers.forEachIndexed { idx, offer ->
                 add(
@@ -179,18 +212,12 @@ fun HomeScreen(
                         highlightPill = "لفترة محدودة",
                         title = offer.title,
                         body = offer.text,
-                        drawableRes = if (idx % 2 == 0) R.drawable.img_yemeni_hero_feast else R.drawable.img_yemeni_grills,
+                        drawableRes = matchOfferDrawable(offer.title, offer.text, idx),
                         isTimeOffer = true
                     )
                 )
             }
             offers.forEachIndexed { idx, offer ->
-                val imgs = listOf(
-                    R.drawable.img_yemeni_mandi,
-                    R.drawable.img_dish_haneeth_lamb,
-                    R.drawable.img_yemeni_kunafa,
-                    R.drawable.img_yemeni_seafood
-                )
                 add(
                     HeroOfferSlide(
                         id = "offer_$idx",
@@ -198,7 +225,7 @@ fun HomeScreen(
                         highlightPill = "حصري الآن",
                         title = offer.title,
                         body = offer.text,
-                        drawableRes = imgs[idx % imgs.size],
+                        drawableRes = matchOfferDrawable(offer.title, offer.text, idx + 1),
                         isTimeOffer = false
                     )
                 )
@@ -936,7 +963,7 @@ private fun AnimatedHeroOffersCarousel(
                 elevation = CardDefaults.cardElevation(defaultElevation = if (isCurrent) 4.dp else 1.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(192.dp)
+                    .height(208.dp)
                     .testTag("hero_offer_slide_${slide.id}")
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -948,19 +975,20 @@ private fun AnimatedHeroOffersCarousel(
                             .fillMaxSize()
                             .scale(if (isCurrent) kenBurnsScale else 1.0f)
                     )
-                    // Dramatic obsidian editorial scrim for crisp Arabic readability
+                    // RTL-safe bottom-only scrim so the entire food photo stays bright and vivid
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
-                                Brush.horizontalGradient(
-                                    0.0f to Color(0xEB0E0E11),
-                                    0.56f to Color(0xB80E0E11),
-                                    1.0f to Color(0x3D0E0E11)
+                                Brush.verticalGradient(
+                                    0.0f to Color.Transparent,
+                                    0.46f to Color.Transparent,
+                                    0.72f to Color(0x880E0E11),
+                                    1.0f to Color(0xE00E0E11)
                                 )
                             )
                     )
-                    // Subtle animated gold shimmer beam across active card
+                    // Subtle glossy sheen across active card without darkening the food photo
                     if (isCurrent) {
                         Box(
                             modifier = Modifier
@@ -969,11 +997,11 @@ private fun AnimatedHeroOffersCarousel(
                                     Brush.linearGradient(
                                         colors = listOf(
                                             Color.Transparent,
-                                            primary.copy(alpha = 0.14f),
+                                            primary.copy(alpha = 0.08f),
                                             Color.Transparent
                                         ),
                                         start = Offset(shimmerShift * 500f, 0f),
-                                        end = Offset(shimmerShift * 500f + 220f, 360f)
+                                        end = Offset(shimmerShift * 500f + 200f, 340f)
                                     )
                                 )
                         )
@@ -1028,12 +1056,18 @@ private fun AnimatedHeroOffersCarousel(
                         }
 
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.fillMaxWidth(0.84f)
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = slide.title,
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    shadow = Shadow(
+                                        color = Color(0xCC000000),
+                                        offset = Offset(0f, 2f),
+                                        blurRadius = 6f
+                                    )
+                                ),
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color(0xFFFAF6F0),
                                 maxLines = 1,
@@ -1041,8 +1075,14 @@ private fun AnimatedHeroOffersCarousel(
                             )
                             Text(
                                 text = slide.body,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFE7DFD3).copy(alpha = 0.92f),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    shadow = Shadow(
+                                        color = Color(0xCC000000),
+                                        offset = Offset(0f, 1.5f),
+                                        blurRadius = 5f
+                                    )
+                                ),
+                                color = Color(0xFFF3EDE4),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
