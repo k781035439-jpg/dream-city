@@ -61,6 +61,7 @@ import com.example.ui.screens.CloudAuthScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StaffPinGate
+import com.example.ui.screens.refreshFirebaseUserToken
 import com.example.ui.screens.signOutGoogleAccount
 import com.example.ui.theme.BrandOrange
 import com.example.ui.theme.DreamCityTheme
@@ -182,8 +183,13 @@ private fun AdminSignedInContent(
     var currentTab by remember { mutableStateOf(AdminNavTab.CONTROL) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val adminEmail = remember(cloudRepo) { cloudRepo.currentEmail() }
+    var adminEmail by remember(cloudRepo) { mutableStateOf(cloudRepo.currentEmail()) }
     val pendingCount = remember(accessRequests) { accessRequests.count { it.status == "pending" } }
+
+    LaunchedEffect(cloudRepo) {
+        refreshFirebaseUserToken()
+        adminEmail = cloudRepo.currentEmail()
+    }
 
     fun describeCloudError(err: Throwable, fallback: String): String {
         val msg = err.localizedMessage.orEmpty()

@@ -21,6 +21,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,8 +37,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -45,8 +49,12 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -68,6 +76,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -477,6 +486,48 @@ private fun dishSubtitleHint(dishName: String, category: String): String {
     }
 }
 
+private fun dishPrepTimeLabel(dishName: String, category: String): String {
+    val n = dishName.lowercase()
+    return when {
+        n.contains("ذبيحة") || n.contains("رأس غنم") -> "35–45 د"
+        category.contains("مشروب") || category.contains("عصير") || n.contains("ماء") -> "5–8 د"
+        category.contains("سلط") || category.contains("مقبلات") -> "8–12 د"
+        category.contains("حلوي") || n.contains("كيك") -> "10–15 د"
+        n.contains("شاورما") || n.contains("برجر") || n.contains("زنجر") -> "12–18 د"
+        n.contains("بيتزا") || n.contains("بروست") -> "18–25 د"
+        n.contains("مشاوي") || n.contains("كباب") || n.contains("أوصال") || n.contains("شيش") -> "20–28 د"
+        else -> "15–22 د"
+    }
+}
+
+private fun dishServingLabel(dishName: String, category: String): String {
+    val n = dishName.lowercase()
+    return when {
+        n.contains("ذبيحة") || n.contains("عائلي") || n.contains("مشكل") -> "عائلي / مشاركة"
+        n.contains("نفر") || n.contains("حبة") -> "وجبة مشبعة"
+        n.contains("نص") || n.contains("نصف") -> "يكفي 1–2"
+        category.contains("مشروب") || category.contains("عصير") -> "بارد ومنعش"
+        n.contains("شاي") || n.contains("قهوة") -> "ساخن وطازج"
+        category.contains("حلوي") -> "حلوى طازجة"
+        else -> "طبق فردي"
+    }
+}
+
+private fun dishRatingText(item: MenuItemEntity): String =
+    when {
+        item.isPopular || item.tags.contains("مميز") -> "4.9"
+        item.id % 3 == 0 -> "4.8"
+        else -> "4.7"
+    }
+
+private fun isSavoryDish(category: String, name: String): Boolean {
+    val combined = "$category $name".lowercase()
+    return !(combined.contains("مشروب") || combined.contains("عصير") || combined.contains("شاي") ||
+        combined.contains("قهوة") || combined.contains("حلوي") || combined.contains("كيك") ||
+        combined.contains("كنافة") || combined.contains("بقلاوة") || combined.contains("بسبوسة") ||
+        combined.contains("ايسكريم") || combined.contains("أيسكريم") || combined.contains("ماء"))
+}
+
 @Composable
 fun DishImage(
     imagePath: String,
@@ -858,10 +909,40 @@ fun DishCard(
                         )
                     }
                 }
+                if (item.isAvailable) {
+                    val prepTime = remember(item.name, item.category) { dishPrepTimeLabel(item.name, item.category) }
+                    Surface(
+                        color = Color(0xBD0E0E11),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = Color(0xFFF3D590),
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = prepTime,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
             }
             val subtitleText = remember(item.description, item.name, item.category) {
                 item.description.ifBlank { dishSubtitleHint(item.name, item.category) }
             }
+            val ratingText = remember(item.id, item.isPopular, item.tagsCsv) { dishRatingText(item) }
             Column(modifier = Modifier.padding(start = 11.dp, end = 4.dp, top = 9.dp, bottom = 5.dp)) {
                 Text(
                     text = item.name,
@@ -877,8 +958,9 @@ fun DishCard(
                     text = subtitleText,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    lineHeight = 14.sp,
                     modifier = Modifier.padding(end = 7.dp)
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -887,12 +969,31 @@ fun DishCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = FormatAndJson.formatPriceYr(item.price),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = FormatAndJson.formatPriceYr(item.price),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Star,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = ratingText,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = onAddClick,
                         enabled = item.isAvailable,
@@ -1081,13 +1182,24 @@ fun DreamCityBottomBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DishDetailDialog(
     item: MenuItemEntity,
     suggestedDrink: MenuItemEntity?,
     onDismiss: () -> Unit,
-    onAddDish: (MenuItemEntity) -> Unit
+    onAddDish: (MenuItemEntity) -> Unit,
+    onAddDishWithQty: ((MenuItemEntity, Int) -> Unit)? = null
 ) {
+    var quantity by remember(item.id) { mutableIntStateOf(1) }
+    val showSavoryPrefs = remember(item.category, item.name) { isSavoryDish(item.category, item.name) }
+    val prepTime = remember(item.name, item.category) { dishPrepTimeLabel(item.name, item.category) }
+    val servingLabel = remember(item.name, item.category) { dishServingLabel(item.name, item.category) }
+    val ratingText = remember(item.id, item.isPopular, item.tagsCsv) { dishRatingText(item) }
+    val fullDescription = remember(item.description, item.name, item.category) {
+        item.description.ifBlank { dishSubtitleHint(item.name, item.category) }
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1098,13 +1210,18 @@ fun DishDetailDialog(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 18.dp, vertical = 20.dp)
+                .heightIn(max = 680.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(238.dp)
+                        .height(228.dp)
                 ) {
                     DishImage(
                         imagePath = item.imageUri,
@@ -1120,8 +1237,8 @@ fun DishDetailDialog(
                             .background(
                                 Brush.verticalGradient(
                                     0.0f to Color.Transparent,
-                                    0.62f to Color.Transparent,
-                                    1.0f to Color(0xB813100D)
+                                    0.58f to Color.Transparent,
+                                    1.0f to Color(0xCC0E0E11)
                                 )
                             )
                     )
@@ -1136,14 +1253,15 @@ fun DishDetailDialog(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xB813100D)),
+                                .background(Color(0xC70E0E11)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = "إغلاق", tint = Color.White)
                         }
                     }
                     Surface(
-                        color = Color(0xC713100D),
+                        color = Color(0xCC0E0E11),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -1156,32 +1274,155 @@ fun DishDetailDialog(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
+                    if (!item.isAvailable) {
+                        Surface(
+                            color = StatusDanger,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = "غير متوفر حالياً",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
 
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = FormatAndJson.formatPriceYr(item.price),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    if (item.description.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
                         Text(
-                            text = item.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = item.name,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = FormatAndJson.formatPriceYr(item.price),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // 3-item detail metadata strip
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Star,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "$ratingText تقييم",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Schedule,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = prepTime,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1.1f)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Restaurant,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = servingLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = fullDescription,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "يُحضّر طازجاً عند تأكيد الطلب ويُقدّم بأفضل جودة ونكهة من مطبخ دريم سيتي.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+                    )
+
                     if (item.tags.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item.tags.take(4).forEach { tag ->
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            item.tags.forEach { tag ->
                                 Surface(
                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                                     shape = RoundedCornerShape(12.dp)
@@ -1189,6 +1430,7 @@ fun DishDetailDialog(
                                     Text(
                                         text = tag,
                                         style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
@@ -1196,6 +1438,54 @@ fun DishDetailDialog(
                             }
                         }
                     }
+
+                    if (showSavoryPrefs) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        val sidesNote = remember(item.name, item.category) {
+                            val n = item.name.lowercase()
+                            when {
+                                n.contains("مندي") || n.contains("حنيذ") || n.contains("مدفون") ||
+                                    n.contains("مضغوط") || n.contains("زربيان") || n.contains("برياني") ->
+                                    listOf("دقوس حار طازج", "سحاوق بالجبن", "سلطة خضراء", "مرق ساخن")
+                                n.contains("كباب") || n.contains("مشاوي") || n.contains("أوصال") ||
+                                    n.contains("شيش") || n.contains("مظبي") || n.contains("مضبي") ->
+                                    listOf("ثومية كريمية", "خبز ساخن", "بطاطس مقلية", "مخلل مشكل")
+                                n.contains("سلتة") || n.contains("فحسة") || n.contains("عقدة") || n.contains("فول") ->
+                                    listOf("ملوح طازج", "حلبة مخفوقة", "ليمون طازج", "سحاوق أخضر")
+                                n.contains("سمك") || n.contains("جمبري") || n.contains("صيادية") ->
+                                    listOf("صلصة طحينة", "ليمون طازج", "سلطة خضراء", "أرز صيادية")
+                                else -> listOf("تحضير طازج", "تغليف حراري", "جودة عالية")
+                            }
+                        }
+                        Text(
+                            text = "المرافقات والمميزات المقترحة",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            sidesNote.forEach { side ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = "✓ $side",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     if (suggestedDrink != null && suggestedDrink.id != item.id) {
                         Spacer(modifier = Modifier.height(14.dp))
                         Surface(
@@ -1249,36 +1539,80 @@ fun DishDetailDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(0.4f)
-                                .heightIn(min = 50.dp)
+                        // Quantity Stepper
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
+                            shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text("إغلاق")
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { if (quantity > 1) quantity-- },
+                                    enabled = quantity > 1 && item.isAvailable,
+                                    modifier = Modifier.testTag("dialog_qty_minus")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Remove,
+                                        contentDescription = "إنقاص الكمية",
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Text(
+                                    text = "$quantity",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                )
+                                IconButton(
+                                    onClick = { if (quantity < 20) quantity++ },
+                                    enabled = item.isAvailable,
+                                    modifier = Modifier.testTag("dialog_qty_plus")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "زيادة الكمية",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
                         }
+
                         Button(
                             onClick = {
-                                onAddDish(item)
+                                if (onAddDishWithQty != null) {
+                                    onAddDishWithQty(item, quantity)
+                                } else {
+                                    repeat(quantity) { onAddDish(item) }
+                                }
                                 onDismiss()
                             },
                             enabled = item.isAvailable,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             modifier = Modifier
-                                .weight(0.6f)
-                                .heightIn(min = 50.dp)
+                                .weight(1f)
+                                .heightIn(min = 52.dp)
                                 .testTag("dialog_add_to_cart")
                         ) {
                             Icon(Icons.Rounded.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (item.isAvailable) "أضف للسلة" else "غير متوفر")
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (item.isAvailable) "أضف • ${FormatAndJson.formatPriceYr(item.price * quantity)}"
+                                else "غير متوفر",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }

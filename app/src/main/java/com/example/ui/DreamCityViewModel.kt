@@ -309,13 +309,21 @@ class DreamCityViewModel(application: Application) : AndroidViewModel(applicatio
 
     // Cart
     fun addToCart(item: MenuItemEntity) {
+        addToCartWithQty(item, 1)
+    }
+
+    fun addToCartWithQty(item: MenuItemEntity, qty: Int) {
+        val safeQty = qty.coerceAtLeast(1)
         viewModelScope.launch {
             if (!item.isAvailable) {
                 _toastMessage.emit("عذراً، ${item.name} غير متوفر حالياً")
                 return@launch
             }
-            repo.addToCart(item.id, 1)
-            _toastMessage.emit("تمت الإضافة: ${item.name}")
+            repo.addToCart(item.id, safeQty)
+            _toastMessage.emit(
+                if (safeQty == 1) "تمت الإضافة: ${item.name}"
+                else "تمت إضافة $safeQty × ${item.name}"
+            )
         }
     }
 

@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material3.Button
@@ -44,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +67,9 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.ui.components.DreamCityLogoBadge
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -136,7 +141,8 @@ private fun isLikelyConfigError(detail: String): Boolean {
     val keywords = listOf(
         "28444", "12500", "12501", "Developer console", "developer error", "reauth",
         "[10]", "[16]", "SHA", "not allowed", "unregistered", "configured",
-        "caller", "mismatch", "failed", "error", "network", "api exception"
+        "caller", "mismatch", "failed", "error", "network", "api exception",
+        "no credentials", "credential provider"
     )
     return keywords.any { detail.contains(it, ignoreCase = true) }
 }
@@ -150,6 +156,28 @@ private fun getGoogleAppIdSafe(context: Context): String {
     }
 }
 
+/**
+ * Ensures the signed-in FirebaseUser has freshly reloaded profile claims (`email`, `email_verified`)
+ * before Firestore security rules evaluate admin/staff/customer listeners.
+ */
+suspend fun refreshFirebaseUserToken() {
+    val user = Firebase.auth.currentUser ?: return
+    try {
+        user.reload().await()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(AUTH_LOG_TAG, "user.reload() skipped: ${e.message}")
+    }
+    try {
+        user.getIdToken(true).await()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(AUTH_LOG_TAG, "user.getIdToken(true) skipped: ${e.message}")
+    }
+}
+
 fun attemptSilentGoogleSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -158,7 +186,10 @@ fun attemptSilentGoogleSignIn(
     onUnauthenticated: () -> Unit
 ) {
     if (Firebase.auth.currentUser != null) {
-        onAuthSuccess()
+        scope.launch {
+            refreshFirebaseUserToken()
+            onAuthSuccess()
+        }
         return
     }
     // Complete any pending browser OAuth redirect result from Firebase Auth
@@ -166,7 +197,10 @@ fun attemptSilentGoogleSignIn(
     if (pending != null) {
         pending.addOnSuccessListener { result ->
             if (result.user != null) {
-                onAuthSuccess()
+                scope.launch {
+                    refreshFirebaseUserToken()
+                    onAuthSuccess()
+                }
             } else {
                 onUnauthenticated()
             }
@@ -204,6 +238,7 @@ fun attemptSilentGoogleSignIn(
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                refreshFirebaseUserToken()
                 onAuthSuccess()
             } else {
                 onUnauthenticated()
@@ -227,8 +262,25 @@ private suspend fun requestGoogleCredentialWithFallback(
         .build()
     val credential = try {
         credentialManager.getCredential(activity, primaryRequest).credential
-    } catch (e: NoCredentialException) {
-        Log.w(AUTH_LOG_TAG, "NoCredentialException with GetSignInWithGoogleOption, falling back to GetGoogleIdOption: ${e.message}")
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: GetCredentialCancellationException) {
+        if (isLikelyConfigError(e.message.orEmpty())) {
+            Log.w(AUTH_LOG_TAG, "Config cancellation in GetSignInWithGoogleOption, trying GetGoogleIdOption: ${e.message}")
+            val fallbackOption = GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setServerClientId(clientId)
+                .setAutoSelectEnabled(false)
+                .build()
+            val fallbackRequest = GetCredentialRequest.Builder()
+                .addCredentialOption(fallbackOption)
+                .build()
+            credentialManager.getCredential(activity, fallbackRequest).credential
+        } else {
+            throw e
+        }
+    } catch (e: GetCredentialException) {
+        Log.w(AUTH_LOG_TAG, "GetCredentialException (${e.type}) with GetSignInWithGoogleOption, trying GetGoogleIdOption: ${e.message}")
         val fallbackOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(false)
             .setServerClientId(clientId)
@@ -246,6 +298,46 @@ private suspend fun requestGoogleCredentialWithFallback(
     }
 }
 
+private fun startFreshBrowserOAuth(
+    activity: Activity,
+    context: Context,
+    scope: CoroutineScope,
+    onAuthSuccess: () -> Unit,
+    onAuthError: (AuthErrorInfo) -> Unit
+) {
+    val provider = OAuthProvider.newBuilder("google.com")
+        .setScopes(listOf("email", "profile"))
+        .addCustomParameter("prompt", "select_account")
+        .build()
+
+    Firebase.auth.startActivityForSignInWithProvider(activity, provider)
+        .addOnSuccessListener { result ->
+            if (result.user != null) {
+                Log.i(AUTH_LOG_TAG, "Browser Google Sign-In succeeded for ${result.user?.email}")
+                scope.launch {
+                    refreshFirebaseUserToken()
+                    onAuthSuccess()
+                }
+            } else {
+                onAuthError(
+                    AuthErrorInfo(
+                        userMessage = "لم يتم إرجاع بيانات الحساب من Google.",
+                        diagnosticText = buildAuthDiagnostic(context, "OAuthProvider result.user is null")
+                    )
+                )
+            }
+        }
+        .addOnFailureListener { e ->
+            Log.e(AUTH_LOG_TAG, "Browser Google Sign-In failed", e)
+            onAuthError(
+                AuthErrorInfo(
+                    userMessage = "تعذر تسجيل الدخول عبر المتصفح. تأكد من اتصال الإنترنت وحاول مجدداً.",
+                    diagnosticText = buildAuthDiagnostic(context, "${e::class.java.simpleName}: ${e.message.orEmpty()}")
+                )
+            )
+        }
+}
+
 /**
  * Fallback real Google Sign-In via Firebase Auth's web OAuth handler.
  * Produces a genuine verified Google FirebaseUser (`email_verified == true`)
@@ -253,6 +345,7 @@ private suspend fun requestGoogleCredentialWithFallback(
  */
 fun launchBrowserGoogleSignIn(
     context: Context,
+    scope: CoroutineScope,
     onAuthSuccess: () -> Unit,
     onAuthError: (AuthErrorInfo) -> Unit
 ) {
@@ -270,60 +363,29 @@ fun launchBrowserGoogleSignIn(
         pending.addOnSuccessListener { result ->
             if (result.user != null) {
                 Log.i(AUTH_LOG_TAG, "Completed pending browser Google Sign-In")
-                onAuthSuccess()
+                scope.launch {
+                    refreshFirebaseUserToken()
+                    onAuthSuccess()
+                }
             } else {
-                onAuthError(
-                    AuthErrorInfo(
-                        userMessage = "لم يكتمل تسجيل الدخول عبر المتصفح، حاول مجدداً.",
-                        diagnosticText = buildAuthDiagnostic(context, "pendingAuthResult user is null")
-                    )
-                )
+                startFreshBrowserOAuth(activity, context, scope, onAuthSuccess, onAuthError)
             }
         }.addOnFailureListener { e ->
-            Log.e(AUTH_LOG_TAG, "Pending browser Google Sign-In failed", e)
-            onAuthError(
-                AuthErrorInfo(
-                    userMessage = "تعذر إكمال تسجيل الدخول عبر المتصفح. تأكد من الاتصال بالإنترنت.",
-                    diagnosticText = buildAuthDiagnostic(context, "${e::class.java.simpleName}: ${e.message.orEmpty()}")
-                )
-            )
+            Log.w(AUTH_LOG_TAG, "Stale pending browser Google Sign-In failed, launching fresh OAuth: ${e.message}")
+            startFreshBrowserOAuth(activity, context, scope, onAuthSuccess, onAuthError)
         }
         return
     }
 
-    val provider = OAuthProvider.newBuilder("google.com")
-        .addCustomParameter("prompt", "select_account")
-        .build()
-
-    Firebase.auth.startActivityForSignInWithProvider(activity, provider)
-        .addOnSuccessListener { result ->
-            if (result.user != null) {
-                Log.i(AUTH_LOG_TAG, "Browser Google Sign-In succeeded for ${result.user?.email}")
-                onAuthSuccess()
-            } else {
-                onAuthError(
-                    AuthErrorInfo(
-                        userMessage = "لم يتم إرجاع بيانات الحساب من Google.",
-                        diagnosticText = buildAuthDiagnostic(context, "OAuthProvider result.user is null")
-                    )
-                )
-            }
-        }
-        .addOnFailureListener { e ->
-            Log.e(AUTH_LOG_TAG, "Browser Google Sign-In failed", e)
-            onAuthError(
-                AuthErrorInfo(
-                    userMessage = "تعذر تسجيل الدخول عبر المتصفح. تأكد من تفعيل اتصال الإنترنت أو المحاولة بالطريقة الأساسية.",
-                    diagnosticText = buildAuthDiagnostic(context, "${e::class.java.simpleName}: ${e.message.orEmpty()}")
-                )
-            )
-        }
+    startFreshBrowserOAuth(activity, context, scope, onAuthSuccess, onAuthError)
 }
 
 fun launchInteractiveGoogleSignIn(
     context: Context,
     credentialManager: CredentialManager,
     scope: CoroutineScope,
+    allowAutoBrowserFallback: Boolean,
+    onAutoFallbackToBrowser: () -> Unit,
     onAuthSuccess: () -> Unit,
     onAuthError: (AuthErrorInfo) -> Unit,
     onAuthCancelled: () -> Unit
@@ -359,6 +421,14 @@ fun launchInteractiveGoogleSignIn(
         return
     }
 
+    fun handleFallbackOrError(errorInfo: AuthErrorInfo) {
+        if (allowAutoBrowserFallback) {
+            onAutoFallbackToBrowser()
+        } else {
+            onAuthError(errorInfo)
+        }
+    }
+
     scope.launch {
         try {
             val cred = requestGoogleCredentialWithFallback(
@@ -370,15 +440,16 @@ fun launchInteractiveGoogleSignIn(
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 try {
                     Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                    refreshFirebaseUserToken()
                     Log.i(AUTH_LOG_TAG, "Firebase auth succeeded for pkg=${context.packageName}")
                     onAuthSuccess()
                 } catch (authEx: CancellationException) {
                     throw authEx
                 } catch (authEx: Exception) {
                     Log.e(AUTH_LOG_TAG, "Firebase signInWithCredential failed", authEx)
-                    onAuthError(
+                    handleFallbackOrError(
                         AuthErrorInfo(
-                            userMessage = "تعذر ربط حساب Google بـ Firebase. جرّب زر «الدخول عبر المتصفح» بالأسفل.",
+                            userMessage = "تعذر ربط حساب Google بالخادم. اضغط على «الدخول بحساب Google عبر المتصفح» بالأسفل.",
                             diagnosticText = buildAuthDiagnostic(
                                 context,
                                 "${authEx::class.java.simpleName}: ${authEx.message.orEmpty()}"
@@ -387,7 +458,7 @@ fun launchInteractiveGoogleSignIn(
                     )
                 }
             } else {
-                onAuthError(
+                handleFallbackOrError(
                     AuthErrorInfo(
                         userMessage = "نوع الحساب المختار غير مدعوم. جرّب زر «الدخول عبر المتصفح» بالأسفل.",
                         diagnosticText = buildAuthDiagnostic(context, "Unexpected credential type")
@@ -398,7 +469,7 @@ fun launchInteractiveGoogleSignIn(
             Log.w(AUTH_LOG_TAG, "Google Sign-In cancelled/dismissed: ${e.message}", e)
             val detail = e.message.orEmpty()
             if (isLikelyConfigError(detail)) {
-                onAuthError(
+                handleFallbackOrError(
                     AuthErrorInfo(
                         userMessage = "فشلت الطريقة السريعة على هذا الجهاز. اضغط على «الدخول عبر المتصفح» بالأسفل للدخول مباشرة بحسابك.",
                         diagnosticText = buildAuthDiagnostic(context, detail)
@@ -409,7 +480,7 @@ fun launchInteractiveGoogleSignIn(
             }
         } catch (e: NoCredentialException) {
             Log.e(AUTH_LOG_TAG, "No Google credential available on device", e)
-            onAuthError(
+            handleFallbackOrError(
                 AuthErrorInfo(
                     userMessage = "لم يُعثر على حساب Google جاهز في خدمات الهاتف. اضغط على «الدخول عبر المتصفح» بالأسفل.",
                     diagnosticText = buildAuthDiagnostic(context, "NoCredentialException: ${e.message.orEmpty()}")
@@ -417,7 +488,7 @@ fun launchInteractiveGoogleSignIn(
             )
         } catch (e: GetCredentialException) {
             Log.e(AUTH_LOG_TAG, "Credential Manager error: ${e.type} - ${e.message}", e)
-            onAuthError(
+            handleFallbackOrError(
                 AuthErrorInfo(
                     userMessage = "حدث خطأ في خدمات Google بالهاتف. اضغط على «الدخول عبر المتصفح» بالأسفل للدخول مباشرة بحسابك.",
                     diagnosticText = buildAuthDiagnostic(context, "${e.type}: ${e.message.orEmpty()}")
@@ -427,7 +498,7 @@ fun launchInteractiveGoogleSignIn(
             throw e
         } catch (e: Exception) {
             Log.e(AUTH_LOG_TAG, "Google Sign-In failed", e)
-            onAuthError(
+            handleFallbackOrError(
                 AuthErrorInfo(
                     userMessage = e.localizedMessage ?: "تعذر تسجيل الدخول السريع. جرّب «الدخول عبر المتصفح» بالأسفل.",
                     diagnosticText = buildAuthDiagnostic(
@@ -469,10 +540,13 @@ fun CloudAuthScreen(
     initialNotice: String? = null
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     var isLoading by remember { mutableStateOf(false) }
     var isBrowserLoading by remember { mutableStateOf(false) }
+    var autoBrowserFallbackAttempted by remember { mutableStateOf(false) }
+    var statusNotice by remember { mutableStateOf<String?>(null) }
     var errorInfo by remember { mutableStateOf<AuthErrorInfo?>(null) }
 
     LaunchedEffect(Unit) {
@@ -483,6 +557,40 @@ fun CloudAuthScreen(
             onAuthSuccess = onAuthSuccess,
             onUnauthenticated = {}
         )
+    }
+
+    // Check pending browser OAuth redirect whenever returning to this app from Chrome/CustomTab
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (Firebase.auth.currentUser != null) {
+                    scope.launch {
+                        refreshFirebaseUserToken()
+                        onAuthSuccess()
+                    }
+                } else {
+                    val pending = Firebase.auth.pendingAuthResult
+                    if (pending != null) {
+                        isBrowserLoading = true
+                        pending.addOnSuccessListener { result ->
+                            if (result.user != null) {
+                                scope.launch {
+                                    refreshFirebaseUserToken()
+                                    isBrowserLoading = false
+                                    onAuthSuccess()
+                                }
+                            } else {
+                                isBrowserLoading = false
+                            }
+                        }.addOnFailureListener {
+                            isBrowserLoading = false
+                        }
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Box(
@@ -520,14 +628,15 @@ fun CloudAuthScreen(
                     textAlign = TextAlign.Center
                 )
 
-                if (initialNotice != null && errorInfo == null) {
+                val noticeText = statusNotice ?: initialNotice
+                if (noticeText != null && errorInfo == null) {
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = initialNotice,
+                            text = noticeText,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             textAlign = TextAlign.Center,
@@ -602,21 +711,45 @@ fun CloudAuthScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Primary: Native Jetpack Credential Manager Google Sign-In
+                // Primary: Native Jetpack Credential Manager Google Sign-In (with auto fallback to browser OAuth)
                 Button(
                     onClick = {
                         isLoading = true
                         errorInfo = null
+                        statusNotice = null
                         launchInteractiveGoogleSignIn(
                             context = context,
                             credentialManager = credentialManager,
                             scope = scope,
+                            allowAutoBrowserFallback = !autoBrowserFallbackAttempted,
+                            onAutoFallbackToBrowser = {
+                                autoBrowserFallbackAttempted = true
+                                isLoading = false
+                                isBrowserLoading = true
+                                statusNotice = "جارٍ التحويل تلقائياً لتسجيل الدخول بحساب Google / البريد عبر المتصفح…"
+                                launchBrowserGoogleSignIn(
+                                    context = context,
+                                    scope = scope,
+                                    onAuthSuccess = {
+                                        isBrowserLoading = false
+                                        statusNotice = null
+                                        onAuthSuccess()
+                                    },
+                                    onAuthError = { info ->
+                                        isBrowserLoading = false
+                                        statusNotice = null
+                                        errorInfo = info
+                                    }
+                                )
+                            },
                             onAuthSuccess = {
                                 isLoading = false
+                                statusNotice = null
                                 onAuthSuccess()
                             },
                             onAuthError = { info ->
                                 isLoading = false
+                                statusNotice = null
                                 errorInfo = info
                             },
                             onAuthCancelled = {
@@ -640,7 +773,11 @@ fun CloudAuthScreen(
                     } else {
                         Icon(Icons.Rounded.AccountCircle, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("المتابعة باستخدام Google", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "المتابعة بحساب Google / البريد",
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
 
@@ -649,8 +786,10 @@ fun CloudAuthScreen(
                     onClick = {
                         isBrowserLoading = true
                         errorInfo = null
+                        statusNotice = null
                         launchBrowserGoogleSignIn(
                             context = context,
+                            scope = scope,
                             onAuthSuccess = {
                                 isBrowserLoading = false
                                 onAuthSuccess()
@@ -700,6 +839,31 @@ fun CloudAuthScreen(
                             text = "الدخول بحساب Google عبر المتصفح",
                             style = MaterialTheme.typography.titleSmall,
                             textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "إذا كان لديك أكثر من تطبيق دريم سيتي على نفس الجوال وظهرت قائمة اختيار عند العودة من المتصفح، اختر «$appTitle».",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Start
                         )
                     }
                 }

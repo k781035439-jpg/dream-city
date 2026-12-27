@@ -69,6 +69,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OrderTrackingScreen
 import com.example.ui.screens.OrdersListScreen
 import com.example.ui.screens.SmartPickerScreen
+import com.example.ui.screens.refreshFirebaseUserToken
 import com.example.ui.theme.DreamCityTheme
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -202,6 +203,11 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val localSettings by vm.settings.collectAsStateWithLifecycle()
     var cloudConfig by remember { mutableStateOf<CloudRestaurantConfig?>(null) }
+
+    // Ensure fresh email/verified claims before Firestore listeners evaluate rules
+    LaunchedEffect(cloudRepo) {
+        refreshFirebaseUserToken()
+    }
 
     // Sync Admin master switches live from Firestore
     LaunchedEffect(cloudRepo) {
@@ -521,7 +527,8 @@ private fun CustomerSignedInContent(vm: DreamCityViewModel) {
             item = dish,
             suggestedDrink = paired,
             onDismiss = { vm.showDishDetail(null) },
-            onAddDish = vm::addToCart
+            onAddDish = vm::addToCart,
+            onAddDishWithQty = vm::addToCartWithQty
         )
     }
 
@@ -772,7 +779,8 @@ private fun CustomerOfflineMenuContent(
             item = dish,
             suggestedDrink = paired,
             onDismiss = { vm.showDishDetail(null) },
-            onAddDish = vm::addToCart
+            onAddDish = vm::addToCart,
+            onAddDishWithQty = vm::addToCartWithQty
         )
     }
 }

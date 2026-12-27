@@ -54,6 +54,7 @@ import com.example.ui.screens.CloudAuthScreen
 import com.example.ui.screens.DriverScreen
 import com.example.ui.screens.KitchenScreen
 import com.example.ui.screens.StaffApprovalGateScreen
+import com.example.ui.screens.refreshFirebaseUserToken
 import com.example.ui.screens.signOutGoogleAccount
 import com.example.ui.theme.DreamCityTheme
 import com.example.util.AlertNotifier
@@ -155,6 +156,10 @@ private fun StaffSignedInContent(
     var myRequest by remember { mutableStateOf<CloudStaffRequest?>(null) }
     var lastStatus by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(cloudRepo) {
+        refreshFirebaseUserToken()
+    }
 
     LaunchedEffect(cloudRepo) {
         cloudRepo.observeConfig()
